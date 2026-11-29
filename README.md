@@ -1,0 +1,262 @@
+# Voxtunnel
+
+**Your voice, tunneled straight to your servers.**
+
+![CI](https://github.com/remmmi/voxtunnel/actions/workflows/smoke.yml/badge.svg)
+
+[English](#english) | [Francais](#francais) | [Website](https://remmmi.github.io/voxtunnel/) | [Latest release](https://github.com/remmmi/voxtunnel/releases/latest)
+
+<p align="center"><img src="docs/voxtunnel-window.png" width="420" alt="Voxtunnel window: master Transmission toggle, one switch per server, buffer slider"></p>
+
+---
+
+## English
+
+You talk here. Your server hears it there. Voxtunnel streams your local
+microphone over plain SSH to the virtual sound card of any of your
+servers, where speech-to-text, voice assistants or Claude Code voice
+input record it like a real microphone. No cloud relay, no account, no
+audio codec voodoo — just your SSH keys and ALSA.
+
+- **One switch per server.** The tray app reads `~/.ssh/config` and
+  builds a switchboard out of your existing hosts and keys. Nothing to
+  configure.
+- **A master Transmission toggle.** Cut every stream in one click
+  without losing your per-host selection; flip it back and the streams
+  return.
+- **Fast.** Raw PCM through SSH, about 150-200 ms end to end, with a
+  latency/robustness slider right in the window.
+- **Honest indicators.** A monitor glyph per host shows whether the
+  remote end is ready to listen; a dead stream flips its switch off and
+  tells you why.
+- **Two-minute install.** Debian packages for both ends, or two small
+  scripts. The server side is one kernel module, purely additive.
+
+```
+local machine                      server (VPS)
+-----------------                  -------------------------------
+mic -> arecord ---- ssh (raw PCM) ---> aplay -> snd-aloop loopback
+                                                  ^
+                                       any recorder reads it as a mic
+                                       (default, or plughw:Loopback,0,0)
+```
+
+### Platforms
+
+| Platform | Status | Where |
+|---|---|---|
+| Linux client | Supported, tested on real hardware | `client/` + Debian package |
+| Windows via WSL2 | Works with the Linux client (window shown by WSLg, no tray icon) | `client-windows/` |
+| Windows native | Experimental, CI-tested only | `client-windows/` |
+| macOS | Experimental, CI-tested only | `client-macos/` |
+| Server | Linux only (snd-aloop) | `server/` + Debian package |
+
+The tray app itself is cross-platform (one file, per-OS capture
+backend); a smoke test runs on Linux, macOS and Windows in CI on every
+push. Experimental means exactly that: never validated on real
+hardware — feedback via issues is what will remove the label.
+
+### Requirements
+
+Client (local Linux desktop):
+
+| Package (Debian name)      | Purpose                         |
+|----------------------------|---------------------------------|
+| `openssh-client`           | transport                       |
+| `alsa-utils`               | `arecord` capture (or `ffmpeg`) |
+| `python3`, `python3-pyqt5` | tray app                        |
+| `sox` (optional)           | `--tone` test signal            |
+| `ffmpeg` (optional)        | Opus at 24 kbit/s instead of raw PCM at 768 (with `opus-tools` on the server; raw PCM otherwise) |
+
+Server (VPS): `alsa-utils` and the `snd-aloop` kernel module; `opus-tools`
+(recommended by the package, asked by the script) to receive Opus at
+24 kbit/s instead of raw PCM at 768, which holds on slow uplinks. SSH key
+authentication is required (`BatchMode=yes`, no password prompts).
+
+### Install
+
+Server — Debian package from the
+[latest release](https://github.com/remmmi/voxtunnel/releases/latest)
+(loads snd-aloop now and at every boot):
+
+```
+sudo apt install ./voxtunnel-server_*.deb
+```
+
+or with the script, as root:
+`git clone https://github.com/remmmi/voxtunnel.git && sudo voxtunnel/server/setup-vps.sh --persist`
+
+Client — Debian package, then run `voxtunnel`:
+
+```
+sudo apt install ./voxtunnel_*.deb
+```
+
+or from source, without root:
+
+```
+git clone https://github.com/remmmi/voxtunnel.git
+cd voxtunnel/client
+./voxtunnel.sh --check    # VPS_HOST=user@my-vps ./voxtunnel.sh --check
+./install.sh              # menu launcher; --autostart for session start
+python3 voxtunnel-tray.py
+```
+
+### The tray app
+
+Every `Host` with an `IdentityFile` in `~/.ssh/config` gets a switch
+(wildcards and `github.com` are skipped; add exclusions in
+`~/.config/voxtunnel/ignore`, one host per line). Several streams can
+run at once. Left click the tray icon to show the window, right click
+for the same switches in a menu. The icon is the VOX wordmark: in the
+site colours when transmission is enabled, red with a diagonal cut when
+it is off, grey while idle. Logs per host in
+`~/.cache/voxtunnel/<host>.log`. No automatic reconnect by design: a
+dead stream turns its switch off and shows the error.
+
+### The engine without the GUI
+
+`voxtunnel.sh` works on its own, configured by environment variables
+(`VPS_HOST`, `MIC`, `RATE`, `BUFFER_US`, `PERIOD_US`):
+
+```
+VPS_HOST=user@my-vps ./voxtunnel.sh --check   # verify both ends
+VPS_HOST=user@my-vps ./voxtunnel.sh           # stream until Ctrl-C
+VPS_HOST=user@my-vps ./voxtunnel.sh --tone    # 1 kHz test tone
+```
+
+Dropouts (xruns)? Raise the buffers: `BUFFER_US=200000 PERIOD_US=50000`.
+
+Two machines, one server? A loopback face takes one stream at a time. The
+last stream started stops the previous one (its switch falls back to OFF)
+and keeps the microphone; `--check` names who holds the face (pid, start
+time, client address) without stopping anything.
+
+Silent after updating the client? Clients before 1.4 wrote to
+`plughw:Loopback,0,0`, so recorders had to read `1,0`; the voice now
+comes out on `0,0`, the server's `default` device. A recorder set to
+`1,0` by hand must move to `0,0` or `default`.
+
+### Debian packages, versioning, safety
+
+`./build-deb.sh` builds `voxtunnel_<version>_all.deb` (client) and
+`voxtunnel-server_<version>_all.deb` (server); prebuilt packages are
+attached to each release. Version lives in `voxtunnel-tray.py`
+(`__version__`), one git tag per release. Each folder ships a
+`CLAUDE.md` so Claude Code (or any agent) can install that side without
+breaking the machine. Tested on Debian with KDE Plasma (client) and a
+Debian VPS (server).
+
+---
+
+## Francais
+
+Vous parlez ici. Votre serveur entend la-bas. Voxtunnel streame votre
+micro local, via SSH uniquement, vers la carte son virtuelle de
+n'importe lequel de vos serveurs : la transcription vocale, un
+assistant ou la saisie vocale de Claude Code l'enregistrent comme un
+vrai micro. Pas de relais cloud, pas de compte, pas de codec exotique —
+juste vos cles SSH et ALSA.
+
+- **Un interrupteur par serveur.** L'app tray lit `~/.ssh/config` et
+  construit un tableau de bord avec vos hosts et cles existants. Rien a
+  configurer.
+- **Un interrupteur maitre « Transmission ».** Coupez tous les streams
+  d'un clic sans perdre votre selection par host ; retablissez, ils
+  reviennent.
+- **Rapide.** PCM brut dans SSH, environ 150-200 ms de bout en bout,
+  avec un slider latence/robustesse directement dans la fenetre.
+- **Des voyants honnetes.** Un petit ordinateur par host indique si le
+  bout distant est pret a ecouter ; un stream mort repasse son
+  interrupteur a OFF en expliquant pourquoi.
+- **Installe en deux minutes.** Paquets Debian pour les deux bouts, ou
+  deux petits scripts. Cote serveur : un module noyau, purement additif.
+
+### Plateformes
+
+| Plateforme | Statut | Ou |
+|---|---|---|
+| Client Linux | Supporte, teste sur du vrai materiel | `client/` + paquet Debian |
+| Windows via WSL2 | Fonctionne avec le client Linux (fenetre via WSLg, pas d'icone tray) | `client-windows/` |
+| Windows natif | Experimental, teste en CI uniquement | `client-windows/` |
+| macOS | Experimental, teste en CI uniquement | `client-macos/` |
+| Serveur | Linux uniquement (snd-aloop) | `server/` + paquet Debian |
+
+L'app tray est multi-plateforme (un seul fichier, backend de capture
+par OS) ; un test de fumee tourne sur Linux, macOS et Windows en CI a
+chaque push. Experimental veut dire : jamais valide sur du vrai
+materiel — les retours en issue feront tomber l'etiquette.
+
+### Installation
+
+Serveur — paquet Debian de la
+[derniere release](https://github.com/remmmi/voxtunnel/releases/latest)
+(charge snd-aloop immediatement et a chaque demarrage) :
+
+```
+sudo apt install ./voxtunnel-server_*.deb
+```
+
+ou avec le script, en root :
+`git clone https://github.com/remmmi/voxtunnel.git && sudo voxtunnel/server/setup-vps.sh --persist`
+
+Client — paquet Debian, puis lancez `voxtunnel` :
+
+```
+sudo apt install ./voxtunnel_*.deb
+```
+
+ou depuis les sources, sans root :
+
+```
+git clone https://github.com/remmmi/voxtunnel.git
+cd voxtunnel/client
+./voxtunnel.sh --check    # VPS_HOST=user@mon-vps ./voxtunnel.sh --check
+./install.sh              # lanceur de menu ; --autostart pour le demarrage
+python3 voxtunnel-tray.py
+```
+
+### L'app tray
+
+Chaque `Host` de `~/.ssh/config` avec un `IdentityFile` recoit un
+interrupteur (jokers et `github.com` ignores ; exclusions dans
+`~/.config/voxtunnel/ignore`, un host par ligne). Plusieurs streams
+peuvent tourner en meme temps. Clic gauche sur l'icone tray : la
+fenetre ; clic droit : les memes interrupteurs en menu. L'icone est le
+logotype VOX : aux couleurs du site quand la transmission est active,
+rouge avec une entaille en diagonale quand elle est coupee, grise au
+repos. Logs par host dans
+`~/.cache/voxtunnel/<host>.log`. Pas de reconnexion automatique, par
+choix : un stream mort repasse a OFF et affiche l'erreur.
+
+### Le moteur sans interface
+
+`voxtunnel.sh` fonctionne seul, par variables d'environnement
+(`VPS_HOST`, `MIC`, `RATE`, `BUFFER_US`, `PERIOD_US`) :
+
+```
+VPS_HOST=user@mon-vps ./voxtunnel.sh --check   # verifie les deux bouts
+VPS_HOST=user@mon-vps ./voxtunnel.sh           # streame jusqu'a Ctrl-C
+VPS_HOST=user@mon-vps ./voxtunnel.sh --tone    # ton de test 1 kHz
+```
+
+Micro-coupures (xruns) ? Remontez les tampons :
+`BUFFER_US=200000 PERIOD_US=50000`.
+
+Deux machines, un serveur ? Une face du loopback ne prend qu'un flux a la
+fois. Le dernier flux lance arrete le precedent (son interrupteur retombe
+sur OFF) et garde le micro ; `--check` nomme qui tient la face (pid, heure
+de depart, adresse du client) sans rien arreter.
+
+Silence apres mise a jour du client ? Avant la 1.4 le client ecrivait sur
+`plughw:Loopback,0,0` et l'enregistreur devait lire `1,0` ; la voix sort
+maintenant sur `0,0`, le peripherique `default` du serveur. Un enregistreur
+regle a la main sur `1,0` doit passer sur `0,0` ou `default`.
+
+### Paquets, versions, securite
+
+`./build-deb.sh` construit les deux paquets, joints a chaque release.
+La version vit dans `voxtunnel-tray.py` (`__version__`), un tag git par
+release. Chaque dossier contient un `CLAUDE.md` pour que Claude Code
+(ou tout agent) installe ce cote-la sans rien casser. Teste sur Debian
+avec KDE Plasma (client) et un VPS Debian (serveur).

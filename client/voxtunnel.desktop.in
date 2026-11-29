@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Voxtunnel
+GenericName=Mic to VPS
+Comment=Stream the local microphone to a VPS over SSH
+Exec=python3 @DIR@/voxtunnel-tray.py
+Icon=voxtunnel
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupNotify=false

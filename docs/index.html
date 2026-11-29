@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxtunnel — voice, tunneled straight to the servers</title>
+<meta name="description" content="Streams the local microphone over SSH to the virtual sound card of any server. No cloud relay, no account. Just SSH keys and ALSA.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* voxtunnel site css v9 — orbitron, neon rose/jaune/bleu, blanc/creme, grain, lightbox */
+/* laptops full HD (~96dpi, dalle dense) : la page est confortable a 150% */
+@media (min-width: 1600px) and (max-width: 2200px) and (max-resolution: 1.4dppx) {
+  html { zoom: 1.5; }
+}
+:root {
+  --bg: #0a0a0c;
+  --bg-raised: #121216;
+  --frame: #26262e;
+  --cream: #f7f0dc;
+  --text: #ffffff;
+  --pink: #ff2ec4;
+  --yellow: #eaff00;
+  --blue: #33b5ff;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 15px;
+  line-height: 1.65;
+  position: relative;
+}
+/* grain : bruit SVG (feTurbulence) sur tout le fond */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: .07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+/* scanlines CRT discretes */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, transparent 0 2px, rgba(0,0,0,.16) 2px 4px);
+  z-index: 3;
+}
+.wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+/* ---------- hero ---------- */
+header { padding: 84px 0 40px; text-align: center; }
+.blackletter {
+  font-family: "Orbitron", sans-serif;
+  font-size: clamp(2.2rem, 8vw, 4.4rem);
+  font-weight: 900;
+  color: var(--cream);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  text-shadow: 0 0 24px var(--glow-a, rgba(255,46,196,.5)),
+               0 0 70px var(--glow-b, rgba(51,181,255,.3));
+}
+.tagline { margin-top: 10px; font-size: 1.05rem; color: var(--cream); }
+.cta { margin-top: 30px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.btn {
+  display: inline-block;
+  padding: 11px 22px;
+  border: 1px solid var(--pink);
+  color: var(--pink);
+  text-decoration: none;
+  font-size: .9rem;
+  letter-spacing: .04em;
+  background: transparent;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.btn:hover, .btn:focus-visible {
+  background: var(--pink);
+  color: var(--bg);
+  box-shadow: 0 0 24px rgba(255,46,196,.5);
+}
+.btn.alt { border-color: var(--blue); color: var(--blue); }
+.btn.alt:hover, .btn.alt:focus-visible {
+  background: var(--blue);
+  color: var(--bg);
+  box-shadow: 0 0 24px rgba(51,181,255,.5);
+}
+.btn.cream { border-color: var(--cream); color: var(--cream); }
+.btn.cream:hover, .btn.cream:focus-visible {
+  background: var(--cream);
+  color: var(--bg);
+  box-shadow: 0 0 24px rgba(247,240,220,.4);
+}
+.btn.ghost { border-color: var(--frame); color: var(--text); }
+.btn.ghost:hover, .btn.ghost:focus-visible {
+  border-color: var(--cream); color: var(--cream);
+  background: transparent; box-shadow: none;
+}
+
+/* ---------- le tunnel (signature) ---------- */
+.tunnel {
+  margin: 46px auto 0;
+  border: 1px solid var(--frame);
+  background: var(--bg-raised);
+  text-align: left;
+  overflow: hidden;
+}
+.tunnel-bar {
+  display: flex; gap: 6px; align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--frame);
+  color: var(--text); font-size: .75rem;
+}
+.tunnel-bar span.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--frame); display: inline-block; }
+.tunnel-bar span.dot.live { background: var(--yellow); box-shadow: 0 0 8px rgba(234,255,0,.8); }
+.tunnel-body {
+  padding: 26px 18px;
+  font-size: clamp(.72rem, 2.4vw, 1rem);
+  white-space: nowrap;
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center; gap: 0;
+}
+.tunnel-body b { color: var(--cream); font-weight: 600; }
+.tunnel-body .gate { color: var(--cream); }
+.wavebox {
+  display: inline-block;
+  width: 11ch;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.wave {
+  display: inline-block;
+  color: var(--pink);
+  text-shadow: 0 0 10px rgba(255,46,196,.7);
+  animation: flow 1.6s linear infinite;
+}
+@keyframes flow { from { transform: translateX(-4ch); } to { transform: translateX(0); } }
+.tunnel-caption {
+  border-top: 1px solid var(--frame);
+  padding: 8px 12px;
+  font-size: .75rem;
+  color: var(--text);
+}
+.tunnel-caption em { color: var(--yellow); font-style: normal; }
+.wanted {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border: 1px dashed var(--yellow);
+  font-size: .85rem;
+  color: var(--cream);
+}
+.wanted a { color: var(--yellow); }
+
+/* ---------- sections ---------- */
+section { padding: 56px 0 8px; }
+h2 {
+  margin-bottom: 24px;
+  font-family: "Orbitron", sans-serif;
+  font-weight: 700;
+  font-size: 1.45rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--cream);
+  text-shadow: 0 0 24px var(--glow-a, rgba(51,181,255,.45)),
+               0 0 70px var(--glow-b, rgba(255,46,196,.28));
+}
+
+/* switchboard des features */
+.board { border: 1px solid var(--frame); background: var(--bg-raised); }
+.row {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border-bottom: 1px solid var(--frame);
+  align-items: start;
+}
+.row:last-child { border-bottom: none; }
+.toggle {
+  width: 40px; height: 21px;
+  border-radius: 11px;
+  background: var(--blue);
+  position: relative;
+  margin-top: 3px;
+  box-shadow: 0 0 12px rgba(51,181,255,.4);
+  flex: none;
+}
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px; right: 2px;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.row h3 { font-size: .95rem; font-weight: 600; color: var(--cream); }
+.row p { color: var(--text); font-size: .88rem; margin-top: 4px; }
+.row p b { color: var(--yellow); font-weight: 500; }
+
+/* capture de la fenetre */
+.appshot {
+  max-width: 347px;
+  margin: 0 auto;
+  border: 1px solid var(--frame);
+  background: var(--bg-raised);
+  box-shadow: 0 0 40px rgba(255,46,196,.14), 0 0 90px rgba(51,181,255,.1);
+}
+.appshot img { display: block; width: 100%; height: auto; padding: 16px; cursor: zoom-in; }
+
+/* lightbox de zoom */
+.lightbox {
+  position: fixed; inset: 0; z-index: 10;
+  background: rgba(6,6,8,.93);
+  display: none;
+  align-items: center; justify-content: center;
+  cursor: zoom-out;
+}
+.lightbox.open { display: flex; }
+.lightbox img {
+  max-width: min(92vw, 980px);
+  max-height: 92vh;
+  border: 1px solid var(--frame);
+  box-shadow: 0 0 60px rgba(255,46,196,.25), 0 0 140px rgba(51,181,255,.15);
+}
+
+/* install */
+.term {
+  border: 1px solid var(--frame);
+  background: var(--bg-raised);
+  margin-bottom: 22px;
+}
+.term-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--frame);
+  color: var(--text); font-size: .78rem;
+}
+.term-head button {
+  font: inherit; color: var(--text);
+  background: none; border: 1px solid var(--frame);
+  padding: 2px 10px; cursor: pointer;
+}
+.term-head button:hover, .term-head button:focus-visible { color: var(--yellow); border-color: var(--yellow); }
+.term pre {
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-size: .85rem;
+  line-height: 1.8;
+}
+.term pre .c { color: var(--text); font-style: italic; opacity: .8; }
+.term pre .g { color: var(--blue); }
+
+
+/* drapeau de langue, en haut a droite, couleurs tordues dans la palette */
+.lang {
+  position: fixed; top: 14px; right: 16px; z-index: 5;
+  display: block; line-height: 0;
+  border: 1px solid var(--frame);
+  filter: drop-shadow(0 0 6px rgba(255,46,196,.45));
+  transition: filter .15s, border-color .15s;
+}
+.lang:hover, .lang:focus-visible {
+  border-color: var(--pink);
+  filter: drop-shadow(0 0 14px rgba(255,46,196,.85));
+}
+.lang svg { display: block; width: 30px; height: 20px; }
+
+
+/* changelog terse */
+.log { list-style: none; font-size: .82rem; }
+.log li { padding: 3px 0; }
+.log b { color: var(--yellow); font-weight: 600; }
+.log .d { color: var(--text); opacity: .65; }
+
+/* footer */
+footer {
+  margin-top: 70px;
+  border-top: 1px solid var(--frame);
+  padding: 26px 0 40px;
+  text-align: center;
+  color: var(--text);
+  font-size: .8rem;
+}
+footer a { color: var(--text); }
+footer a:hover { color: var(--pink); }
+
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wave { animation: none; }
+  html { scroll-behavior: auto; }
+}
+@media (max-width: 560px) {
+  header { padding-top: 56px; }
+  .row { grid-template-columns: 40px 1fr; gap: 10px; }
+}
+</style>
+</head>
+<body>
+<a class="lang" href="fr/" title="Version française" aria-label="Version française" lang="fr">
+<svg viewBox="0 0 30 20" xmlns="http://www.w3.org/2000/svg" role="img">
+  <rect width="10" height="20" fill="#33b5ff"/>
+  <rect x="10" width="10" height="20" fill="#f7f0dc"/>
+  <rect x="20" width="10" height="20" fill="#ff2ec4"/>
+</svg></a>
+<div class="wrap">
+
+<header>
+  <h1 class="blackletter">Voxtunnel</h1>
+  <p class="tagline">The local voice, tunneled straight to the servers.</p>
+  <div class="cta">
+    <a class="btn alt" href="https://github.com/remmmi/voxtunnel/releases/latest">Download .deb</a>
+    <a class="btn cream" href="#win-mac">Windows / macOS</a>
+    <a class="btn" href="https://github.com/remmmi/voxtunnel">Source on GitHub</a>
+  </div>
+
+  <div class="tunnel" aria-label="Diagram: microphone audio flowing through an SSH tunnel to a server">
+    <div class="tunnel-bar">
+      <span class="dot live"></span><span class="dot"></span><span class="dot"></span>
+      <span style="margin-left:8px">transmission — live</span>
+    </div>
+    <div class="tunnel-body"><b>MIC</b>&nbsp;<span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><span class="gate">═╣</span><b>ssh</b><span class="gate">╠═</span><span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><b>SRV</b></div>
+    <div class="tunnel-caption">raw PCM &middot; <em>~150 ms</em> end to end &middot; the keys, the machines, nothing in between</div>
+  </div>
+</header>
+
+<section id="window">
+  <h2>The control room</h2>
+  <div class="appshot">
+    <div class="tunnel-bar">
+      <span class="dot live"></span><span class="dot"></span><span class="dot"></span>
+      <span style="margin-left:8px">Voxtunnel</span>
+    </div>
+    <img src="voxtunnel-window.png" width="560" height="560" id="shot"
+         tabindex="0" role="button" aria-label="Zoom the screenshot"
+         alt="Voxtunnel window: a green Transmission master toggle, one row per server with a green or red monitor glyph, a toggle switch and its status, and a buffer slider set to 80 ms">
+  </div>
+</section>
+
+<section id="features">
+  <h2>The switchboard</h2>
+  <div class="board">
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>The SSH config is the setup</h3>
+        <p>Voxtunnel reads <b>~/.ssh/config</b> and gives every host with a key its own switch. Nothing to declare, nothing to duplicate.</p>
+      </div>
+    </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>One master Transmission toggle</h3>
+        <p>One click cuts every stream without losing the per-host selection. Flipped back, the streams whose switch is <b>ON</b> return.</p>
+      </div>
+    </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>Lives in the system tray</h3>
+        <p>The window is optional: the tray icon carries the <b>same switches</b> in its menu. Green icon while transmission is on, red crossed icon when the line is cut.</p>
+      </div>
+    </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>The server hears a real microphone</h3>
+        <p>Audio lands in the <b>snd-aloop</b> loopback card. Speech-to-text, voice assistants or Claude Code voice input record it like local hardware.</p>
+      </div>
+    </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>Honest lights, no magic retry</h3>
+        <p>A monitor glyph per host shows if the far end is ready. A dead stream flips its own switch off and says why. Latency is a slider, not a mystery.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>The summoning</h2>
+
+  <div class="term">
+    <div class="term-head"><span>server (VPS)</span><button data-copy="srv">copy</button></div>
+    <pre id="srv"><span class="c"># from github.com/remmmi/voxtunnel/releases/latest</span>
+<span class="g">sudo</span> apt install ./voxtunnel-server_*.deb
+<span class="c"># loads snd-aloop now and at every boot - purely additive</span></pre>
+  </div>
+
+  <div class="term">
+    <div class="term-head"><span>client (Linux desktop)</span><button data-copy="cli">copy</button></div>
+    <pre id="cli"><span class="c"># same releases page, the voxtunnel_*.deb file</span>
+<span class="g">sudo</span> apt install ./voxtunnel_*.deb
+voxtunnel</pre>
+  </div>
+
+  <div class="term">
+    <div class="term-head"><span>from source (no root)</span><button data-copy="src">copy</button></div>
+    <pre id="src"><span class="g">git</span> clone https://github.com/remmmi/voxtunnel.git
+<span class="g">cd</span> voxtunnel/client
+./install.sh          <span class="c"># menu launcher; --autostart for session start</span>
+python3 voxtunnel-tray.py
+<span class="c"># server side from the same clone, as root on the VPS:</span>
+<span class="c">#   sudo ../server/setup-vps.sh --persist</span></pre>
+  </div>
+
+  <div class="term" id="win-mac">
+    <div class="term-head"><span>Windows — WSL2, recommended</span><button data-copy="win">copy</button></div>
+    <pre id="win"><span class="c"># the Linux client runs as-is inside WSL2: WSLg forwards the Windows</span>
+<span class="c"># microphone and shows the window on the Windows desktop</span>
+wsl --install -d Debian
+<span class="c"># then, inside WSL, with the same voxtunnel_*.deb as above:</span>
+<span class="g">sudo</span> apt install ./voxtunnel_*.deb
+voxtunnel
+<span class="c"># SSH keys go in the WSL home (~/.ssh), not the Windows one</span>
+<span class="c"># no WSL? native path (experimental, no build yet): client-windows/</span></pre>
+  </div>
+
+  <div class="term">
+    <div class="term-head"><span>macOS — from source, experimental</span><button data-copy="mac">copy</button></div>
+    <pre id="mac"><span class="c"># no packaged build yet: the menu bar app runs from a clone</span>
+<span class="g">brew</span> install ffmpeg python
+pip3 install PyQt5
+<span class="g">git</span> clone https://github.com/remmmi/voxtunnel.git
+python3 voxtunnel/client/voxtunnel-tray.py
+<span class="c"># macOS asks for mic permission on first capture - details in client-macos/</span></pre>
+  </div>
+
+  <p class="wanted">Got a Mac or a Windows box? These clients have only ever
+  seen CI runners. If you can spare ten minutes to try one on real hardware,
+  <a href="https://github.com/remmmi/voxtunnel/issues">open an issue</a> with
+  what worked and what broke — even "it launched" is gold.</p>
+
+  <div class="term">
+    <div class="term-head"><span>no GUI needed</span><button data-copy="cli2">copy</button></div>
+    <pre id="cli2"><span class="c"># Linux / WSL - the engine ships with the .deb:</span>
+<span class="g">VPS_HOST</span>=user@my-vps /usr/share/voxtunnel/voxtunnel.sh --check
+<span class="g">VPS_HOST</span>=user@my-vps /usr/share/voxtunnel/voxtunnel.sh
+<span class="c"># macOS: client-macos/voxtunnel.sh - Windows: client-windows\voxtunnel.cmd user@vps "Mic name"</span></pre>
+  </div>
+</section>
+
+<section id="changelog">
+  <h2>Changelog</h2>
+  <ul class="log">
+    <!-- changelog:start -->
+    <li><b>v1.5.2</b> <span class="d">2026-11-29</span> — the listener probes of a host share one SSH connection instead of opening one every 3 s during a stream (a server logged about 30,000 logins a day)</li>
+    <li><b>v1.5.1</b> <span class="d">2026-11-06</span> — tray checks for updates every hour and on a right click, shows the version when up to date, relaunches by itself after an update with the same switches on</li>
+    <li><b>v1.5.0</b> <span class="d">2026-11-05</span> — one stream per loopback face: the preflight names who holds it, a new stream stops the previous one and takes the face (fixes "Device or resource busy" with two clients)</li>
+    <li><b>v1.4.1</b> <span class="d">2026-10-06</span> — client package ships vox_codec.py (1.4.0 failed at launch)</li>
+    <li><b>v1.4.0</b> <span class="d">2026-10-06</span> — Opus codec (24 kbit/s, raw PCM fallback when a side lacks it), link probe at the codec's bit rate, loopback face read from the server's default device (clients now write to Loopback,1,0), install paths ask about opus-tools, copy button on error rows</li>
+    <li><b>v1.3.0</b> <span class="d">2026-10-04</span> — automatic per-host buffer (link probe, grows on underruns), update check with one-click install, server package version and update from the tray</li>
+    <li><b>v1.2.1</b> <span class="d">2026-08-12</span> — VOX app icon shipped in menu entries, rebuilt packages</li>
+    <li><b>v1.2.0</b> <span class="d">2026-08-10</span> — experimental macOS and Windows clients, cross-platform tray, CI on 3 OSes</li>
+    <li><b>v1.1.1</b> <span class="d">2026-08-10</span> — guided install prompts (deps, audio group)</li>
+    <li><b>v1.1.0</b> <span class="d">2026-08-10</span> — rebrand to Voxtunnel, buffer slider, listener lights, website</li>
+    <li><b>v1.0.0</b> <span class="d">2026-08-10</span> — first release: tray switchboard over SSH</li>
+    <!-- changelog:end -->
+  </ul>
+</section>
+
+<footer>
+  <p>SSH-native voice plumbing &middot; tested on Debian + KDE Plasma</p>
+  <p><a href="https://github.com/remmmi/voxtunnel">github.com/remmmi/voxtunnel</a></p>
+</footer>
+
+</div>
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <img src="voxtunnel-window.png" alt="">
+</div>
+
+<script>
+// zoom de la capture : clic ou Entree pour ouvrir, clic ou Echap pour fermer
+(function () {
+  var shot = document.getElementById("shot");
+  var box = document.getElementById("lightbox");
+  function open() { box.classList.add("open"); box.setAttribute("aria-hidden", "false"); }
+  function close() { box.classList.remove("open"); box.setAttribute("aria-hidden", "true"); }
+  shot.addEventListener("click", open);
+  shot.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+  });
+  box.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") close();
+  });
+})();
+
+// halos aleatoires : chaque titre tire deux couleurs vives au chargement
+function neon(alpha) {
+  return "hsla(" + Math.floor(Math.random() * 360) + ",100%,60%," + alpha + ")";
+}
+document.querySelectorAll(".blackletter, h2").forEach(function (el) {
+  el.style.setProperty("--glow-a", neon(.55));
+  el.style.setProperty("--glow-b", neon(.3));
+});
+
+document.querySelectorAll("[data-copy]").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var text = document.getElementById(btn.dataset.copy).innerText;
+    navigator.clipboard.writeText(text).then(function () {
+      btn.textContent = "copied";
+      setTimeout(function () { btn.textContent = "copy"; }, 1500);
+    });
+  });
+});
+</script>
+</body>
+</html>

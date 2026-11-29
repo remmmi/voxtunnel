@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
+  <!-- VOX, contours vectorises depuis Orbitron 900 (SIL OFL 1.1),
+       la police display du site ; couleurs de docs/index.html -->
+  <!-- transmission prete mais aucun stream : tout en gris -->
+  <rect width="22" height="22" rx="2" fill="#0a0a0c"/>
+  <path fill="#9e9e9e" d="M5.9 14.7L1.6 7.3H3.5L6.6 12.7L9.7 7.3H11.6L7.3 14.7Z"/>
+  <path fill="#9e9e9e" d="M9.6 14.7Q9.2 14.7 8.9 14.5Q8.5 14.3 8.3 14.0Q8.1 13.6 8.1 13.2V8.8Q8.1 8.4 8.3 8.0Q8.5 7.7 8.9 7.5Q9.2 7.3 9.6 7.3H14.0Q14.4 7.3 14.8 7.5Q15.1 7.7 15.3 8.0Q15.5 8.4 15.5 8.8V13.2Q15.5 13.6 15.3 14.0Q15.1 14.3 14.8 14.5Q14.4 14.7 14.0 14.7ZM9.7 13.1H13.9Q13.9 13.1 13.9 13.1Q13.9 13.1 13.9 13.1V8.9Q13.9 8.9 13.9 8.9Q13.9 8.9 13.9 8.9H9.7Q9.7 8.9 9.7 8.9Q9.7 8.9 9.7 8.9V13.1Q9.7 13.1 9.7 13.1Q9.7 13.1 9.7 13.1Z"/>
+  <path fill="#9e9e9e" d="M12.9 14.7V14.2L15.6 11.0L12.9 7.8V7.3H14.6L16.7 9.7L18.7 7.3H20.4V7.8L17.7 11.0L20.4 14.2V14.7H18.7L16.7 12.3L14.6 14.7Z"/>
+</svg>

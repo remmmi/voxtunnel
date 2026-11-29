@@ -1,0 +1,145 @@
+# Test de fumee multi-plateforme : decouverte des hosts, cycle
+# start -> actif -> transmission coupee -> retablie -> stop, avec de
+# faux moteurs (aucun ssh ni micro reel), et montee du tampon auto sur
+# underruns. Lance par la CI sur
+# ubuntu / macos / windows en QT_QPA_PLATFORM=offscreen.
+import importlib.util
+import os
+import stat
+import sys
+import tempfile
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+tmp = tempfile.mkdtemp()
+sshdir = os.path.join(tmp, ".ssh")
+os.makedirs(sshdir)
+with open(os.path.join(sshdir, "config"), "w") as f:
+    f.write("Host alpha\n  IdentityFile ~/.ssh/k\n"
+            "Host beta\n  IdentityFile ~/.ssh/k\n"
+            "Host github.com\n  IdentityFile ~/.ssh/k\n"
+            "Host bad*\n  IdentityFile ~/.ssh/k\n")
+os.environ["HOME"] = tmp
+os.environ["USERPROFILE"] = tmp
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location(
+    "vt", os.path.join(root, "client", "voxtunnel-tray.py"))
+vt = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vt)
+
+hosts = vt.discover_hosts()
+assert hosts == ["alpha", "beta"], "decouverte: %r" % hosts
+
+# sonde factice : lien calme, le tampon auto part du plancher (40 ms)
+vt.vox_buffer.probe = lambda host, block=None: [30.0] * 100
+
+# release factice : aucun appel a GitHub pendant le test
+vt.vox_update.fetch_latest = lambda: vt.vox_update.Release(
+    "99.0.0", "https://example.invalid", {}, "notes de test")
+
+UNDERRUNS = "underrun!!! (at least 50.000 ms long)\n" * 3
+SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
+if vt.IS_LINUX:
+    # le faux moteur decroche tant que le tampon est au plancher
+    engine = os.path.join(tmp, "fake-engine.sh")
+    with open(engine, "w") as f:
+        f.write("#!/bin/sh\necho preflight\necho Streaming\n"
+                'if [ "$BUFFER_US" = 40000 ]; then printf \'%s\'; fi\n'
+                "sleep 60\n" % UNDERRUNS.replace("\n", "\\n"))
+    os.chmod(engine, os.stat(engine).st_mode | stat.S_IEXEC)
+    vt.VOICEPIPE = engine
+else:
+    vt.capture_cmd = lambda codec="pcm": SLEEPER
+    vt.ssh_play_cmd = lambda host, ms, codec="pcm", sink=None: [
+        sys.executable, "-c",
+        "import sys, time; sys.stdout.write(%r if %d == 40 else ''); "
+        "sys.stdout.flush(); time.sleep(60)" % (UNDERRUNS, ms)]
+
+from PyQt5.QtCore import QTimer            # noqa: E402
+from PyQt5.QtWidgets import QApplication   # noqa: E402
+
+# relance apres mise a jour : beta etait ON, l'instance suivante le remet
+vt.save_resume({"beta"}, True)
+
+app = QApplication([])
+app.setQuitOnLastWindowClosed(False)
+ui = vt.VoiceTrayApp(app)
+
+# pas de sondes ssh reelles pendant le test
+ui.checker.refresh_timer.stop()
+ui.checker.fast_timer.stop()
+ui.checker.collect_timer.stop()
+for p in ui.checker.pending.values():
+    p.kill()
+ui.checker.pending.clear()
+
+results = []
+
+
+def check(name, ok):
+    results.append((name, bool(ok)))
+
+
+QTimer.singleShot(200, lambda: check(
+    "interrupteurs repris apres relance",
+    ui.window.rows["beta"].switch.isChecked()
+    and not ui.window.rows["alpha"].switch.isChecked()
+    and not os.path.exists(vt.RESUME_FILE)))
+QTimer.singleShot(250, lambda: ui.window.rows["beta"].switch.setChecked(False))
+QTimer.singleShot(300, lambda: ui.window.rows["alpha"].switch.setChecked(True))
+QTimer.singleShot(6500, lambda: check("stream lance", "alpha" in ui.manager.procs))
+QTimer.singleShot(6600, lambda: check(
+    "statut actif", ui.window.rows["alpha"].status.text() == "actif (pcm) - 60 ms"))
+QTimer.singleShot(6700, lambda: check(
+    "tampon monte sur underruns", ui.manager.buffers.get("alpha") == 60))
+QTimer.singleShot(6800, lambda: check(
+    "mise a jour annoncee", "v99.0.0 disponible" in ui.window.update_label.text()))
+
+
+def up_to_date():
+    # release egale a la version du client : la zone affiche la version
+    ui.release = ui.release._replace(version=vt.__version__)
+    ui._refresh_client_ui()
+    check("version a jour affichee",
+          ("v%s à jour" % vt.__version__) in ui.window.update_label.text()
+          and not ui.update_action.isVisible())
+
+
+QTimer.singleShot(6900, up_to_date)
+
+
+def menu_check():
+    # clic droit : verifie, puis plus avant une minute
+    calls = []
+    real = vt.vox_update.fetch_latest
+    vt.vox_update.fetch_latest = lambda: calls.append(1)
+    ui.update_checked = None
+    ui.menu.aboutToShow.emit()
+    ui.menu.aboutToShow.emit()
+    QTimer.singleShot(200, lambda: (
+        check("clic droit verifie la version", len(calls) == 1),
+        setattr(vt.vox_update, "fetch_latest", real)))
+
+
+QTimer.singleShot(6950, menu_check)
+QTimer.singleShot(7000, lambda: ui.window.master_switch.setChecked(False))
+QTimer.singleShot(10000, lambda: check("coupure: plus de stream", not ui.manager.procs))
+QTimer.singleShot(10100, lambda: check(
+    "coupure: interrupteur intact", ui.window.rows["alpha"].switch.isChecked()))
+QTimer.singleShot(10500, lambda: ui.window.master_switch.setChecked(True))
+QTimer.singleShot(12500, lambda: check("retablissement", "alpha" in ui.manager.procs))
+QTimer.singleShot(13000, ui.manager.stop_all)
+QTimer.singleShot(15500, lambda: check("arret final", not ui.manager.procs))
+QTimer.singleShot(16000, app.quit)
+QTimer.singleShot(30000, lambda: sys.exit(2))  # garde-fou
+
+app.exec_()
+
+for name, ok in results:
+    print("%-30s %s" % (name, "ok" if ok else "ECHEC"))
+failed = [n for n, ok in results if not ok]
+if failed or len(results) != 11:
+    print("SMOKE FAILED:", failed or "resultats incomplets")
+    sys.exit(1)
+print("SMOKE OK (%s)" % sys.platform)
