@@ -468,6 +468,7 @@ python3 voxtunnel/client/voxtunnel-tray.py
   <h2>Changelog</h2>
   <ul class="log">
     <!-- changelog:start -->
+    <li><b>v1.5.3</b> <span class="d">2026-12-07</span> — boitier adb par host : le telephone branche sur le poste local est pilote par l'adb du serveur, a travers son propre tunnel SSH qui se rouvre tout seul</li>
     <li><b>v1.5.2</b> <span class="d">2026-11-29</span> — les sondes d'ecoute d'un host partagent une connexion SSH au lieu d'en ouvrir une toutes les 3 s pendant un flux (un serveur journalisait environ 30 000 connexions par jour)</li>
     <li><b>v1.5.1</b> <span class="d">2026-11-06</span> — le tray verifie les mises a jour toutes les heures et au clic droit, affiche la version quand elle est a jour, se relance seul apres une mise a jour avec les memes interrupteurs</li>
     <li><b>v1.5.0</b> <span class="d">2026-11-05</span> — un seul flux par face du loopback : le preflight nomme qui la tient, un nouveau flux arrete le precedent et prend la face (corrige "Device or resource busy" avec deux clients)</li>

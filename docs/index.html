@@ -464,6 +464,7 @@ python3 voxtunnel/client/voxtunnel-tray.py
   <h2>Changelog</h2>
   <ul class="log">
     <!-- changelog:start -->
+    <li><b>v1.5.3</b> <span class="d">2026-12-07</span> — adb box per host: the phone plugged into the local machine is driven by the adb of the server, through its own SSH tunnel that reopens by itself</li>
     <li><b>v1.5.2</b> <span class="d">2026-11-29</span> — the listener probes of a host share one SSH connection instead of opening one every 3 s during a stream (a server logged about 30,000 logins a day)</li>
     <li><b>v1.5.1</b> <span class="d">2026-11-06</span> — tray checks for updates every hour and on a right click, shows the version when up to date, relaunches by itself after an update with the same switches on</li>
     <li><b>v1.5.0</b> <span class="d">2026-11-05</span> — one stream per loopback face: the preflight names who holds it, a new stream stops the previous one and takes the face (fixes "Device or resource busy" with two clients)</li>
