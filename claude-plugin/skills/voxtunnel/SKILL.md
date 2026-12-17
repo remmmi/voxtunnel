@@ -151,6 +151,19 @@ USB debugging not accepted). `adb devices` empty on the server while the box is 
 is a local adb server, stopped by the tray at the next connection. Without the GUI:
 `python3 vox_adb.py <host>` on the client. Log: `~/.cache/voxtunnel/<host>.adb.log`.
 
+## Chrome tunnel (optional)
+
+The `chrome` box of a host row starts a Chrome on the client with a dedicated profile
+(`~/.config/voxtunnel/chrome`; Chrome 136+ ignores the debugging port on the default profile) and
+puts its DevTools port on the server's `127.0.0.1:9222` (`ssh -R`, own connection, reopened by
+itself). On the server, drive it with `chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`,
+Playwright `connect_over_cdp` or Puppeteer `browserURL`; `curl -s 127.0.0.1:9222/json/version`
+checks it. The server needs `curl` or `python3` for the heartbeat. Port 9222 held on the server by
+anything but a ghost Voxtunnel tunnel (a Chrome running on the server itself) is never killed: the
+tray reports it. Every local user of the server can drive that browser while the box is ticked;
+say so before ticking it toward a shared server. Without the GUI: `python3 vox_cdp.py <host>`.
+Log: `~/.cache/voxtunnel/<host>.cdp.log`.
+
 ## 6. Updates
 
 The application updates itself, not through this plugin: the tray checks the latest release shortly

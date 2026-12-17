@@ -191,6 +191,16 @@ def parse_beat(line):
     return None
 
 
+def wake_local():
+    """Le serveur adb d'ici ne repond plus au bout du tunnel : relance."""
+    try:
+        subprocess.Popen(["adb", "start-server"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=NO_WINDOW)
+    except OSError:
+        pass
+
+
 def backoff(attempt):
     """Attente avant la relance numero `attempt` (0 = la premiere)."""
     return BACKOFF_S[min(max(attempt, 0), len(BACKOFF_S) - 1)]

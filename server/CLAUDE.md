@@ -51,6 +51,13 @@ Same adb protocol version as the client (`adb version`, first line), or the
 tray refuses the tunnel. Any local user of the VPS can reach that port
 while the box is ticked.
 
+The `chrome` box does the same for a browser: the Chrome of the client
+answers the DevTools protocol here on `127.0.0.1:9222` (drive it with
+`chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`, Playwright
+`connect_over_cdp`, Puppeteer `browserURL`). Nothing to install beyond
+`curl` or `python3`, used by the heartbeat. Any local user of the VPS can
+drive that browser while the box is ticked.
+
 ## Verify
 
 ```

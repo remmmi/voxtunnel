@@ -125,6 +125,21 @@ independent of the voice switch and of Transmission. A fallen tunnel
 reopens by itself while the box is ticked; green = the server sees a
 phone, orange = tunnel up but no phone (tooltip says why).
 
+### Chrome through the tunnel
+
+Same idea for a browser: the `chrome` box opens a Chrome on your machine,
+with a profile of its own (`~/.config/voxtunnel/chrome`, apart from your
+everyday Chrome), and puts its DevTools port on that server's
+`127.0.0.1:9222`. There, Playwright
+(`chromium.connect_over_cdp("http://127.0.0.1:9222")`), Puppeteer
+(`browserURL`) or `chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`
+drive it as a local browser, while you watch it on your screen. A Chrome
+already listening on `127.0.0.1:9222` here is reused. The server only needs
+`curl` or `python3`. Same rules as adb: own SSH connection, reopened by
+itself, green = the server sees the browser. While the box is ticked, any
+user of that server can drive this browser: tick it only toward servers
+you alone use.
+
 ### The engine without the GUI
 
 `voxtunnel.sh` works on its own, configured by environment variables
@@ -251,6 +266,22 @@ case ne depend ni de l'interrupteur de voix ni de Transmission. Un tunnel
 tombe se rouvre seul tant que la case est cochee ; vert = le serveur voit
 un telephone, orange = tunnel ouvert sans telephone (l'infobulle dit
 pourquoi).
+
+### Chrome dans le tunnel
+
+Meme principe pour un navigateur : la case `chrome` ouvre un Chrome sur
+votre machine, avec un profil a lui (`~/.config/voxtunnel/chrome`, a part
+de votre Chrome de tous les jours), et pose son port DevTools sur le
+`127.0.0.1:9222` du serveur. La-bas, Playwright
+(`chromium.connect_over_cdp("http://127.0.0.1:9222")`), Puppeteer
+(`browserURL`) ou `chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`
+le pilotent comme un navigateur local, pendant que vous le regardez a
+l'ecran. Un Chrome qui ecoute deja sur `127.0.0.1:9222` ici est repris. Le
+serveur n'a besoin que de `curl` ou `python3`. Memes regles qu'adb :
+connexion SSH a part, relancee seule, vert = le serveur voit le navigateur.
+Tant que la case est cochee, tout utilisateur du serveur peut piloter ce
+navigateur : ne la cocher que vers un serveur dont vous etes seul
+utilisateur.
 
 ### Le moteur sans interface
 

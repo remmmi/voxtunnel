@@ -26,6 +26,7 @@ jobs:
       - run: python tests/test_buffer.py
       - run: python tests/test_update.py
       - run: python tests/test_adb.py
+      - run: python tests/test_cdp.py
       - run: python tests/test_plugin.py
       - name: Engine tests (Linux)
         if: runner.os == 'Linux'

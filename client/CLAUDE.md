@@ -82,6 +82,21 @@ repository README for the full picture.
   as long as its box is ticked; the boxes survive the post-update relaunch.
   Log in `~/.cache/voxtunnel/<host>.adb.log`. `python3 vox_adb.py <host>`
   runs preflight and tunnel in the foreground, without retry.
+- `vox_cdp.py` — Chrome DevTools tunnel, imported by the tray (no Qt
+  inside, covered by `tests/test_cdp.py`), built on the same pattern as
+  `vox_adb.py` and run by the same `TunnelManager` of the tray. The
+  `chrome` box makes sure a browser answers CDP on `127.0.0.1:9222` here
+  (reuses one, or starts Chrome detached with `--remote-debugging-port`
+  and the dedicated profile `~/.config/voxtunnel/chrome`: Chrome 136+
+  ignores the port on the default profile), then opens
+  `ssh -R 127.0.0.1:9222`. Same port on both ends, so the `ws://` URLs of
+  `/json/version` stay valid on the server. The server preflight wants
+  `curl` or `python3` and frees port 9222 only from a ghost Voxtunnel
+  tunnel (an `sshd` of the same user, found through the `: vox_cdp;`
+  marker of its heartbeat loop); anything else holding it is reported.
+  Every 5 s the server counts the tabs through the tunnel. Unticking stops
+  the tunnel, not the browser. Log in `~/.cache/voxtunnel/<host>.cdp.log`.
+  `python3 vox_cdp.py <host>` runs preflight and tunnel in the foreground.
 - `install.sh` — user-level install of the desktop launcher (no root).
 - `voxtunnel.desktop.in` — launcher template; `@DIR@` is replaced by
   the absolute path of this folder at install time.
@@ -104,6 +119,7 @@ ALSA/PulseAudio/PipeWire stack.
    - `openssh-client`
    - optional: `sox` (only for `voxtunnel.sh --tone`)
    - optional: `adb` (only for the adb tunnel)
+   - optional: Chrome or Chromium (only for the Chrome tunnel)
 2. `./install.sh` installs the menu launcher for the current user only
    (`~/.local/share/applications`). `./install.sh --autostart` also copies
    it to `~/.config/autostart`. Nothing else is written outside

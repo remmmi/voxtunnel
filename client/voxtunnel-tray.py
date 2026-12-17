@@ -25,7 +25,8 @@
 # A cote de la voix, une case "adb" par host ouvre un tunnel vers le serveur
 # adb d'ici (voir vox_adb.py) : connexion SSH a part, independante de
 # l'interrupteur du host et de "Transmission". Ce tunnel-la se relance seul
-# tant que sa case est cochee.
+# tant que sa case est cochee. Une case "chrome" fait de meme pour le
+# protocole DevTools d'un Chrome ouvert ici (voir vox_cdp.py).
 
 import json
 import os
@@ -62,6 +63,7 @@ import vox_buffer  # noqa: E402  (module voisin : sonde et tampon auto)
 import vox_update  # noqa: E402  (module voisin : mises a jour)
 import vox_codec   # noqa: E402  (module voisin : pcm ou opus)
 import vox_adb     # noqa: E402  (module voisin : tunnel adb)
+import vox_cdp     # noqa: E402  (module voisin : tunnel Chrome DevTools)
 
 VOICEPIPE = os.path.join(SCRIPT_DIR, "voxtunnel.sh")
 ICON_DIR = os.path.join(SCRIPT_DIR, "icons")
@@ -172,14 +174,14 @@ def ssh_play_cmd(host, buffer_ms, codec="pcm", sink=vox_codec.SINK):
                                  vox_buffer.period_us(buffer_ms), sink)]
 
 
-def save_resume(hosts, transmitting, path=None, adb=()):
-    """Note les interrupteurs ON, l'etat de Transmission et les cases adb
-    cochees avant relance."""
+def save_resume(hosts, transmitting, path=None, adb=(), chrome=()):
+    """Note les interrupteurs ON, l'etat de Transmission et les cases adb et
+    chrome cochees avant relance."""
     path = path or RESUME_FILE
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump({"hosts": sorted(hosts), "transmitting": bool(transmitting),
-                   "adb": sorted(adb)}, f)
+                   "adb": sorted(adb), "chrome": sorted(chrome)}, f)
 
 
 def take_resume(path=None):
@@ -199,7 +201,8 @@ def take_resume(path=None):
         return None
     return ([h for h in data.get("hosts", []) if isinstance(h, str)],
             bool(data.get("transmitting", True)),
-            [h for h in data.get("adb", []) if isinstance(h, str)])
+            [h for h in data.get("adb", []) if isinstance(h, str)],
+            [h for h in data.get("chrome", []) if isinstance(h, str)])
 
 
 def discover_hosts():
@@ -397,18 +400,23 @@ class StreamManager(QObject):
                     self.state_changed.emit(host, ON, "")
 
 
-class AdbManager(QObject):
-    """Un tunnel adb (ssh -R, voir vox_adb.py) par host coche, a cote des
-    streams de voix et sans rien partager avec eux. Contrairement a la
-    voix, un tunnel tombe est relance tant que la case reste cochee, avec
-    une attente croissante : adb sert par commandes isolees, il doit
-    retrouver son port apres une veille ou une coupure du lien."""
+class TunnelManager(QObject):
+    """Un tunnel ssh -R par host coche, a cote des streams de voix et sans
+    rien partager avec eux. Le module (vox_adb : le telephone branche ici,
+    vox_cdp : le Chrome ouvert ici) fournit preflight, commande du tunnel et
+    lecture des battements ; ce gestionnaire ne fait que les enchainer.
+    Contrairement a la voix, un tunnel tombe est relance tant que la case
+    reste cochee, avec une attente croissante : adb et CDP servent par
+    commandes isolees, ils doivent retrouver leur port apres une veille ou
+    une coupure du lien."""
 
     # host, etat (OFF/STARTING/ON/ERROR), message, tout va bien
     state_changed = pyqtSignal(str, str, str, bool)
 
-    def __init__(self):
+    def __init__(self, mod, kind):
         super().__init__()
+        self.mod = mod          # vox_adb ou vox_cdp
+        self.kind = kind        # suffixe du log : adb, cdp
         self.wanted = set()     # hosts dont la case est cochee
         self.procs = {}         # host -> Popen du tunnel
         self.log_pos = {}       # host -> octets du log deja lus
@@ -422,7 +430,7 @@ class AdbManager(QObject):
         self.timer.start(1000)
 
     def log_path(self, host):
-        return os.path.join(LOG_DIR, host + ".adb.log")
+        return os.path.join(LOG_DIR, host + ".%s.log" % self.kind)
 
     def start(self, host):
         self.wanted.add(host)
@@ -455,7 +463,7 @@ class AdbManager(QObject):
         self.checking.add(host)
         self.state_changed.emit(host, STARTING, "vérification...", False)
         threading.Thread(
-            target=lambda: self.results.put((host,) + vox_adb.preflight(host)),
+            target=lambda: self.results.put((host,) + self.mod.preflight(host)),
             daemon=True).start()
 
     def _open(self, host):
@@ -466,7 +474,7 @@ class AdbManager(QObject):
                 flags = ({"creationflags": NO_WINDOW} if IS_WIN
                          else {"start_new_session": True})
                 self.procs[host] = subprocess.Popen(
-                    vox_adb.tunnel_cmd(host), stdout=log,
+                    self.mod.tunnel_cmd(host), stdout=log,
                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **flags)
         except OSError as e:
             self._retry(host, str(e))
@@ -477,7 +485,7 @@ class AdbManager(QObject):
     def _retry(self, host, message):
         n = self.attempts.get(host, 0)
         self.attempts[host] = n + 1
-        delay = vox_adb.backoff(n)
+        delay = self.mod.backoff(n)
         self.retry_at[host] = time.monotonic() + delay
         self.state_changed.emit(
             host, STARTING,
@@ -488,7 +496,7 @@ class AdbManager(QObject):
         try:
             with open(self.log_path(host), errors="replace") as f:
                 lines = [l.strip() for l in f
-                         if l.strip() and vox_adb.parse_beat(l) is None]
+                         if l.strip() and self.mod.parse_beat(l) is None]
             return lines[-1] if lines else ""
         except OSError:
             return ""
@@ -504,7 +512,7 @@ class AdbManager(QObject):
         # une ligne incomplete attend la lecture suivante
         end = data.rfind(b"\n") + 1
         self.log_pos[host] += end
-        beats = (vox_adb.parse_beat(l)
+        beats = (self.mod.parse_beat(l)
                  for l in data[:end].decode(errors="replace").splitlines())
         return [b for b in beats if b]
 
@@ -517,9 +525,9 @@ class AdbManager(QObject):
             self.checking.discard(host)
             if host not in self.wanted:
                 self.state_changed.emit(host, OFF, "", False)
-            elif status == vox_adb.OK:
+            elif status == self.mod.OK:
                 self._open(host)
-            elif status == vox_adb.FATAL:
+            elif status == self.mod.FATAL:
                 self.wanted.discard(host)
                 self.state_changed.emit(host, ERROR, message, False)
             else:
@@ -542,11 +550,14 @@ class AdbManager(QObject):
                     # la relance refera le preflight qui le libere
                     self._terminate(proc)
                     break
-                if beat[0] == "devices":
+                if beat[0] == "mute":
+                    wake = getattr(self.mod, "wake_local", None)
+                    if wake:
+                        wake()
+                elif beat[0] != "up":
+                    # le serveur a vu l'autre bout : le lien est bon
                     self.attempts[host] = 0
-                elif beat[0] == "mute":
-                    self._wake_local()
-                text, good = vox_adb.describe(beat)
+                text, good = self.mod.describe(beat)
                 self.state_changed.emit(host, ON, text, good)
 
         now = time.monotonic()
@@ -555,17 +566,6 @@ class AdbManager(QObject):
                 del self.retry_at[host]
                 if host in self.wanted:
                     self._connect(host)
-
-    @staticmethod
-    def _wake_local():
-        """Le serveur adb d'ici ne repond plus au bout du tunnel : relance."""
-        try:
-            subprocess.Popen(["adb", "start-server"], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL,
-                             creationflags=NO_WINDOW)
-        except OSError:
-            pass
 
 
 class ListenerChecker(QObject):
@@ -713,7 +713,7 @@ class StatusDot(QLabel):
 
 
 class HostRow(QWidget):
-    def __init__(self, host, toggle_cb, server_cb, adb_cb):
+    def __init__(self, host, toggle_cb, server_cb, adb_cb, chrome_cb):
         super().__init__()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 2, 8, 2)
@@ -737,6 +737,16 @@ class HostRow(QWidget):
             self.adb.setEnabled(False)
             self.adb.setToolTip("adb absent de cette machine (paquet adb)")
         layout.addWidget(self.adb)
+        # tunnel Chrome DevTools vers ce host, independant lui aussi
+        self.chrome = QCheckBox("chrome")
+        self.chrome.setCursor(Qt.PointingHandCursor)
+        self.chrome.toggled.connect(lambda on: chrome_cb(host, on))
+        if vox_cdp.have_local():
+            self.set_chrome(False, "", GRAY)
+        else:
+            self.chrome.setEnabled(False)
+            self.chrome.setToolTip("Chrome ou Chromium absent de cette machine")
+        layout.addWidget(self.chrome)
         layout.addWidget(self.status, 1)
         # visible seulement sur une erreur
         self.copy = QToolButton()
@@ -770,6 +780,18 @@ class HostRow(QWidget):
             "Tunnel adb : le téléphone branché ici devient pilotable par\n"
             "le adb du serveur. Indépendant de la voix, relancé tout seul.")
 
+    def set_chrome(self, checked, text, color):
+        self.chrome.blockSignals(True)
+        self.chrome.setChecked(checked)
+        self.chrome.blockSignals(False)
+        self.chrome.setStyleSheet("color: %s;" % color)
+        self.chrome.setToolTip(
+            "chrome : " + text if text else
+            "Tunnel Chrome : un Chrome a profil dédié, ouvert ici, devient\n"
+            "pilotable depuis le serveur (CDP sur 127.0.0.1:%d).\n"
+            "Tout utilisateur du serveur peut alors le piloter.\n"
+            "Indépendant de la voix, relancé tout seul." % vox_cdp.PORT)
+
     def set_status(self, text, color):
         self.status.setText(text)
         self.status.setStyleSheet("color: %s;" % color)
@@ -778,7 +800,7 @@ class HostRow(QWidget):
 
 class MainWindow(QWidget):
     def __init__(self, hosts, toggle_cb, master_cb, buffer_cb, auto_cb,
-                 update_cb, server_cb, adb_cb):
+                 update_cb, server_cb, adb_cb, chrome_cb):
         super().__init__()
         self.buffer_cb = buffer_cb
         self.auto_cb = auto_cb
@@ -808,7 +830,7 @@ class MainWindow(QWidget):
         if not hosts:
             layout.addWidget(QLabel("Aucun host avec clé trouvé dans ~/.ssh/config"))
         for host in hosts:
-            row = HostRow(host, toggle_cb, server_cb, adb_cb)
+            row = HostRow(host, toggle_cb, server_cb, adb_cb, chrome_cb)
             self.rows[host] = row
             layout.addWidget(row)
         if hosts:
@@ -928,9 +950,12 @@ class VoiceTrayApp:
         self.window = MainWindow(self.hosts, self.toggle_host,
                                  self.set_transmitting, self.set_buffer,
                                  self.set_auto, self._on_update_link,
-                                 self.update_server, self.toggle_adb)
-        self.adb = AdbManager()
+                                 self.update_server, self.toggle_adb,
+                                 self.toggle_chrome)
+        self.adb = TunnelManager(vox_adb, "adb")
         self.adb.state_changed.connect(self._on_adb_state)
+        self.chrome = TunnelManager(vox_cdp, "cdp")
+        self.chrome.state_changed.connect(self._on_chrome_state)
 
         self.checker = ListenerChecker(self.hosts)
         self.checker.result.connect(self._on_listener_result)
@@ -961,6 +986,15 @@ class VoiceTrayApp:
                 act.setCheckable(True)
                 act.toggled.connect(lambda on, h=host: self.toggle_adb(h, on))
                 self.adb_actions[host] = act
+        self.chrome_actions = {}
+        if vox_cdp.have_local() and self.hosts:
+            chrome_menu = self.menu.addMenu("chrome")
+            for host in self.hosts:
+                act = chrome_menu.addAction(host)
+                act.setCheckable(True)
+                act.toggled.connect(
+                    lambda on, h=host: self.toggle_chrome(h, on))
+                self.chrome_actions[host] = act
         self.menu.addSeparator()
         self.update_action = self.menu.addAction("", self.update_client)
         self.update_action.setVisible(False)
@@ -981,7 +1015,7 @@ class VoiceTrayApp:
         state = take_resume()
         if state is None:
             return
-        hosts, transmitting, adb = state
+        hosts, transmitting, adb, chrome = state
         if not transmitting:
             self.window.master_switch.setChecked(False)
         for host in hosts:
@@ -992,6 +1026,10 @@ class VoiceTrayApp:
             row = self.window.rows.get(host)
             if row and row.adb.isEnabled():
                 row.adb.setChecked(True)
+        for host in chrome:
+            row = self.window.rows.get(host)
+            if row and row.chrome.isEnabled():
+                row.chrome.setChecked(True)
 
     @staticmethod
     def _load_icon(filename):
@@ -1029,23 +1067,37 @@ class VoiceTrayApp:
             self.adb.stop(host)
 
     def _on_adb_state(self, host, state, message, good):
+        self._on_tunnel_state("adb", vox_adb, self.adb_actions,
+                              host, state, message, good)
+
+    def toggle_chrome(self, host, on):
+        if on:
+            self.chrome.start(host)
+        else:
+            self.chrome.stop(host)
+
+    def _on_chrome_state(self, host, state, message, good):
+        self._on_tunnel_state("chrome", vox_cdp, self.chrome_actions,
+                              host, state, message, good)
+
+    def _on_tunnel_state(self, kind, mod, actions, host, state, message, good):
         checked = state in (STARTING, ON)
         color = {OFF: GRAY, STARTING: ORANGE, ERROR: RED}.get(
             state, GREEN if good else ORANGE)
         row = self.window.rows.get(host)
         if row:
-            row.set_adb(checked, message, color)
-        act = self.adb_actions.get(host)
+            getattr(row, "set_" + kind)(checked, message, color)
+        act = actions.get(host)
         if act:
             act.blockSignals(True)
             act.setChecked(checked)
             act.blockSignals(False)
         if state == ERROR:
-            hint = vox_adb.install_hint()
+            hint = mod.install_hint()
             if hint in message:
                 self.app.clipboard().setText(hint)
                 message += " (copiée dans le presse-papiers)"
-            self.tray.showMessage("Voxtunnel — adb " + host, message,
+            self.tray.showMessage("Voxtunnel — %s %s" % (kind, host), message,
                                   QSystemTrayIcon.Warning, 12000)
 
     def _start_stream(self, host):
@@ -1258,11 +1310,13 @@ class VoiceTrayApp:
 
     def _relaunch(self):
         try:
-            save_resume(self.desired, self.transmitting, adb=self.adb.wanted)
+            save_resume(self.desired, self.transmitting, adb=self.adb.wanted,
+                        chrome=self.chrome.wanted)
         except OSError:
             pass  # relance quand meme, interrupteurs a remettre a la main
         self.manager.stop_all()
         self.adb.stop_all()
+        self.chrome.stop_all()
 
         def restart():
             if INSTANCE_LOCK is not None:
@@ -1472,6 +1526,7 @@ class VoiceTrayApp:
     def _quit(self):
         self.manager.stop_all()
         self.adb.stop_all()
+        self.chrome.stop_all()
         # laisse une seconde aux SIGTERM avant de sortir
         QTimer.singleShot(1000, self.app.quit)
 
@@ -1483,7 +1538,8 @@ def reap_orphans():
     la console ou restent visibles dans le gestionnaire de taches."""
     if os.name != "posix":
         return
-    for pattern in ("voxtunnel.sh", "plughw:Loopback,", vox_adb.FORWARD):
+    for pattern in ("voxtunnel.sh", "plughw:Loopback,", vox_adb.FORWARD,
+                    vox_cdp.FORWARD):
         try:
             out = subprocess.run(["pgrep", "-f", pattern],
                                  capture_output=True, text=True).stdout

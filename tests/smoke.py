@@ -68,9 +68,17 @@ vt.vox_adb.tunnel_cmd = lambda host: [
     "import sys, time; sys.stdout.write('UP\\nD 1 0\\n'); "
     "sys.stdout.flush(); time.sleep(60)"]
 
-# relance apres mise a jour : beta etait ON avec sa case adb, l'instance
-# suivante les remet
-vt.save_resume({"beta"}, True, adb={"beta"})
+# tunnel Chrome factice : meme principe, un process qui annonce deux onglets
+vt.vox_cdp.have_local = lambda: True
+vt.vox_cdp.preflight = lambda host: (vt.vox_cdp.OK, "")
+vt.vox_cdp.tunnel_cmd = lambda host: [
+    sys.executable, "-c",
+    "import sys, time; sys.stdout.write('UP\\nP 2\\n'); "
+    "sys.stdout.flush(); time.sleep(60)"]
+
+# relance apres mise a jour : beta etait ON avec ses cases adb et chrome,
+# l'instance suivante les remet
+vt.save_resume({"beta"}, True, adb={"beta"}, chrome={"beta"})
 
 app = QApplication([])
 app.setQuitOnLastWindowClosed(False)
@@ -100,7 +108,20 @@ QTimer.singleShot(210, lambda: check(
     "case adb reprise apres relance",
     ui.window.rows["beta"].adb.isChecked() and "beta" in ui.adb.wanted))
 QTimer.singleShot(250, lambda: ui.window.rows["beta"].switch.setChecked(False))
+QTimer.singleShot(220, lambda: check(
+    "case chrome reprise apres relance",
+    ui.window.rows["beta"].chrome.isChecked() and "beta" in ui.chrome.wanted))
 QTimer.singleShot(260, lambda: ui.window.rows["beta"].adb.setChecked(False))
+QTimer.singleShot(270, lambda: ui.window.rows["beta"].chrome.setChecked(False))
+QTimer.singleShot(310, lambda: ui.window.rows["alpha"].chrome.setChecked(True))
+QTimer.singleShot(3600, lambda: check(
+    "tunnel chrome ouvert, onglets vus",
+    "alpha" in ui.chrome.procs and "beta" not in ui.chrome.procs
+    and "2 onglets" in ui.window.rows["alpha"].chrome.toolTip()
+    and os.path.basename(ui.chrome.log_path("alpha")) == "alpha.cdp.log"))
+QTimer.singleShot(10300, lambda: check(
+    "coupure: tunnel chrome intact", "alpha" in ui.chrome.procs))
+QTimer.singleShot(13000, ui.chrome.stop_all)
 QTimer.singleShot(300, lambda: ui.window.rows["alpha"].adb.setChecked(True))
 
 adb_pids = []
@@ -171,7 +192,9 @@ QTimer.singleShot(12500, lambda: check("retablissement", "alpha" in ui.manager.p
 QTimer.singleShot(13000, ui.manager.stop_all)
 QTimer.singleShot(15500, lambda: check(
     "arret final", not ui.manager.procs and not ui.adb.procs
-    and not ui.window.rows["alpha"].adb.isChecked()))
+    and not ui.chrome.procs
+    and not ui.window.rows["alpha"].adb.isChecked()
+    and not ui.window.rows["alpha"].chrome.isChecked()))
 QTimer.singleShot(16000, app.quit)
 QTimer.singleShot(30000, lambda: sys.exit(2))  # garde-fou
 
@@ -180,7 +203,7 @@ app.exec_()
 for name, ok in results:
     print("%-30s %s" % (name, "ok" if ok else "ECHEC"))
 failed = [n for n, ok in results if not ok]
-if failed or len(results) != 15:
+if failed or len(results) != 18:
     print("SMOKE FAILED:", failed or "resultats incomplets")
     sys.exit(1)
 print("SMOKE OK (%s)" % sys.platform)
