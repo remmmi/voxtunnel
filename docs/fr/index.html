@@ -3,8 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Voxtunnel — la voix, en tunnel direct vers les serveurs</title>
-<meta name="description" content="Streame le micro local via SSH vers la carte son virtuelle de n'importe quel serveur. Pas de relais cloud, pas de compte. Juste des clés SSH et ALSA.">
+<title>Voxtunnel — micro, téléphone et Chrome en SSH vers vos serveurs</title>
+<meta name="description" content="Streame le micro local via SSH vers la carte son d'un serveur, pour la dictée ou la saisie vocale de Claude Code. adb et Chrome suivent. Sans cloud ni compte.">
+<link rel="canonical" href="https://remmmi.github.io/voxtunnel/fr/">
+<link rel="alternate" hreflang="en" href="https://remmmi.github.io/voxtunnel/">
+<link rel="alternate" hreflang="fr" href="https://remmmi.github.io/voxtunnel/fr/">
+<link rel="alternate" hreflang="x-default" href="https://remmmi.github.io/voxtunnel/">
+<link rel="sitemap" type="application/xml" href="https://remmmi.github.io/voxtunnel/sitemap.xml">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Voxtunnel">
+<meta property="og:title" content="Voxtunnel — micro, téléphone et Chrome en SSH vers vos serveurs">
+<meta property="og:description" content="Streame le micro local via SSH vers la carte son d'un serveur, pour la dictée ou la saisie vocale de Claude Code. adb et Chrome suivent. Sans cloud ni compte.">
+<meta property="og:url" content="https://remmmi.github.io/voxtunnel/fr/">
+<meta property="og:image" content="https://remmmi.github.io/voxtunnel/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Voxtunnel : la voix, le téléphone et le navigateur en tunnel SSH vers un serveur">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Voxtunnel — micro, téléphone et Chrome en SSH vers vos serveurs">
+<meta name="twitter:description" content="Streame le micro local via SSH vers la carte son d'un serveur, pour la dictée ou la saisie vocale de Claude Code. adb et Chrome suivent. Sans cloud ni compte.">
+<meta name="twitter:image" content="https://remmmi.github.io/voxtunnel/social-preview.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Voxtunnel",
+ "url": "https://remmmi.github.io/voxtunnel/fr/",
+ "description": "Streame le micro local via SSH vers la carte son d'un serveur, pour la dictée ou la saisie vocale de Claude Code. adb et Chrome suivent. Sans cloud ni compte.",
+ "inLanguage": "fr",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Linux, Windows, macOS",
+ "downloadUrl": "https://github.com/remmmi/voxtunnel/releases/latest",
+ "image": "https://remmmi.github.io/voxtunnel/social-preview.png",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "EUR"
+ },
+ "featureList": [
+  "Micro local streamé via SSH vers la carte son loopback ALSA (snd-aloop) d'un serveur",
+  "Fonctionne avec la dictée et la saisie vocale de Claude Code sur un VPS",
+  "Un interrupteur par host lu dans ~/.ssh/config, interrupteur maître Transmission",
+  "Opus ou PCM brut, tampon réglé automatiquement par une sonde du lien",
+  "Tunnel adb : le téléphone branché sur votre machine répond à l'adb du serveur",
+  "Tunnel Chrome : un Chrome de votre machine, avec son propre profil, piloté en CDP depuis le serveur",
+  "Paquets Debian pour les deux bouts, tray qui se met à jour seul"
+ ],
+ "sameAs": [
+  "https://github.com/remmmi/voxtunnel"
+ ]
+}
+</script>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -396,6 +448,13 @@ a { color: var(--blue); }
         <p>Cochez la case <b>adb</b> d'un host et le téléphone branché sur votre machine répond à <b>adb devices</b>, <b>adb shell</b>, <b>adb install</b> sur ce serveur. Une connexion SSH à part : la voix et adb ne se ralentissent jamais, et ce tunnel-là se rouvre tout seul.</p>
       </div>
     </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>Chrome aussi</h3>
+        <p>Cochez la case <b>chrome</b> et un Chrome s'ouvre sur votre écran, avec son propre profil, à part de votre navigateur de tous les jours. L'agent du serveur le pilote par le protocole DevTools (<b>chrome-devtools-mcp</b>, <b>Playwright</b>, <b>Puppeteer</b> sur <b>127.0.0.1:9222</b>) pendant que vous regardez. Chaque coche ouvre une nouvelle fenêtre : il ne tombe jamais dans un onglet que vous utilisiez. À ne cocher que vers un serveur dont vous êtes seul utilisateur : qui s'y trouve peut piloter ce navigateur.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -468,6 +527,7 @@ python3 voxtunnel/client/voxtunnel-tray.py
   <h2>Changelog</h2>
   <ul class="log">
     <!-- changelog:start -->
+    <li><b>v1.5.4</b> <span class="d">2026-12-17</span> — boitier chrome par host : un Chrome ouvert sur le poste local, avec son propre profil, est pilote en CDP depuis le serveur a travers son propre tunnel SSH ; chaque coche ouvre une nouvelle fenetre</li>
     <li><b>v1.5.3</b> <span class="d">2026-12-07</span> — boitier adb par host : le telephone branche sur le poste local est pilote par l'adb du serveur, a travers son propre tunnel SSH qui se rouvre tout seul</li>
     <li><b>v1.5.2</b> <span class="d">2026-11-29</span> — les sondes d'ecoute d'un host partagent une connexion SSH au lieu d'en ouvrir une toutes les 3 s pendant un flux (un serveur journalisait environ 30 000 connexions par jour)</li>
     <li><b>v1.5.1</b> <span class="d">2026-11-06</span> — le tray verifie les mises a jour toutes les heures et au clic droit, affiche la version quand elle est a jour, se relance seul apres une mise a jour avec les memes interrupteurs</li>

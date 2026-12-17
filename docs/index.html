@@ -3,8 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Voxtunnel — voice, tunneled straight to the servers</title>
-<meta name="description" content="Streams the local microphone over SSH to the virtual sound card of any server. No cloud relay, no account. Just SSH keys and ALSA.">
+<title>Voxtunnel — mic, phone and Chrome over SSH to your servers</title>
+<meta name="description" content="Streams your local mic over SSH to any server's virtual sound card, for speech-to-text or Claude Code voice input. adb and Chrome ride along. No cloud, no account.">
+<link rel="canonical" href="https://remmmi.github.io/voxtunnel/">
+<link rel="alternate" hreflang="en" href="https://remmmi.github.io/voxtunnel/">
+<link rel="alternate" hreflang="fr" href="https://remmmi.github.io/voxtunnel/fr/">
+<link rel="alternate" hreflang="x-default" href="https://remmmi.github.io/voxtunnel/">
+<link rel="sitemap" type="application/xml" href="https://remmmi.github.io/voxtunnel/sitemap.xml">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Voxtunnel">
+<meta property="og:title" content="Voxtunnel — mic, phone and Chrome over SSH to your servers">
+<meta property="og:description" content="Streams your local mic over SSH to any server's virtual sound card, for speech-to-text or Claude Code voice input. adb and Chrome ride along. No cloud, no account.">
+<meta property="og:url" content="https://remmmi.github.io/voxtunnel/">
+<meta property="og:image" content="https://remmmi.github.io/voxtunnel/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Voxtunnel: voice, phone and browser tunneled over SSH to a server">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Voxtunnel — mic, phone and Chrome over SSH to your servers">
+<meta name="twitter:description" content="Streams your local mic over SSH to any server's virtual sound card, for speech-to-text or Claude Code voice input. adb and Chrome ride along. No cloud, no account.">
+<meta name="twitter:image" content="https://remmmi.github.io/voxtunnel/social-preview.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Voxtunnel",
+ "url": "https://remmmi.github.io/voxtunnel/",
+ "description": "Streams your local mic over SSH to any server's virtual sound card, for speech-to-text or Claude Code voice input. adb and Chrome ride along. No cloud, no account.",
+ "inLanguage": "en",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Linux, Windows, macOS",
+ "downloadUrl": "https://github.com/remmmi/voxtunnel/releases/latest",
+ "image": "https://remmmi.github.io/voxtunnel/social-preview.png",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "EUR"
+ },
+ "featureList": [
+  "Local microphone streamed over SSH to the ALSA loopback card (snd-aloop) of a server",
+  "Works with speech-to-text and Claude Code voice input on a VPS",
+  "One switch per host read from ~/.ssh/config, master Transmission toggle",
+  "Opus or raw PCM, automatic buffer sizing from a link probe",
+  "adb tunnel: the phone plugged into your machine answers the adb of the server",
+  "Chrome tunnel: a Chrome on your machine, on a profile of its own, driven over CDP from the server",
+  "Debian packages for both ends, self-updating tray"
+ ],
+ "sameAs": [
+  "https://github.com/remmmi/voxtunnel"
+ ]
+}
+</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -394,6 +446,13 @@ a { color: var(--blue); }
         <p>Tick the <b>adb</b> box of a host and the phone plugged into your machine answers <b>adb devices</b>, <b>adb shell</b>, <b>adb install</b> on that server. Its own SSH connection, so voice and adb never slow each other down, and that tunnel does reopen by itself.</p>
       </div>
     </div>
+    <div class="row">
+      <span class="toggle" aria-hidden="true"></span>
+      <div>
+        <h3>So does Chrome</h3>
+        <p>Tick the <b>chrome</b> box and a Chrome opens on your screen, on a profile of its own, apart from your everyday browser. The agent on the server drives it over the DevTools protocol (<b>chrome-devtools-mcp</b>, <b>Playwright</b>, <b>Puppeteer</b> on <b>127.0.0.1:9222</b>) while you watch. Every tick opens a new window, so it never lands in a tab you were using. Tick it only toward a server you alone use: whoever is on it can drive that browser.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -464,6 +523,7 @@ python3 voxtunnel/client/voxtunnel-tray.py
   <h2>Changelog</h2>
   <ul class="log">
     <!-- changelog:start -->
+    <li><b>v1.5.4</b> <span class="d">2026-12-17</span> — chrome box per host: a Chrome opened here, on a profile of its own, is driven over CDP from the server through its own SSH tunnel; every tick opens a new window</li>
     <li><b>v1.5.3</b> <span class="d">2026-12-07</span> — adb box per host: the phone plugged into the local machine is driven by the adb of the server, through its own SSH tunnel that reopens by itself</li>
     <li><b>v1.5.2</b> <span class="d">2026-11-29</span> — the listener probes of a host share one SSH connection instead of opening one every 3 s during a stream (a server logged about 30,000 logins a day)</li>
     <li><b>v1.5.1</b> <span class="d">2026-11-06</span> — tray checks for updates every hour and on a right click, shows the version when up to date, relaunches by itself after an update with the same switches on</li>

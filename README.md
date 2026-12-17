@@ -29,6 +29,10 @@ audio codec voodoo — just your SSH keys and ALSA.
 - **Honest indicators.** A monitor glyph per host shows whether the
   remote end is ready to listen; a dead stream flips its switch off and
   tells you why.
+- **Your phone and your browser too.** An `adb` box lets the server
+  drive the phone plugged into your machine; a `chrome` box lets it drive
+  a Chrome opened on your screen, over the DevTools protocol. Each on its
+  own SSH connection, reopened by itself.
 - **Two-minute install.** Debian packages for both ends, or two small
   scripts. The server side is one kernel module, purely additive.
 
@@ -142,6 +146,15 @@ itself, green = the server sees the browser. While the box is ticked, any
 user of that server can drive this browser: tick it only toward servers
 you alone use.
 
+Accounts and passwords: the profile starts empty. Tick the box once, sign
+in by hand in that window to the accounts the agent needs (for Google,
+only the account you want it to use; Google picks the first one signed
+in), and let Chrome save the passwords you choose. All of it stays in
+`~/.config/voxtunnel/chrome` from one tick to the next. Do not turn on
+Chrome sync of passwords there, and assume that whatever this profile
+holds can be read from the server. To start over, close that window and
+delete the folder.
+
 ### The engine without the GUI
 
 `voxtunnel.sh` works on its own, configured by environment variables
@@ -197,6 +210,10 @@ juste vos cles SSH et ALSA.
 - **Des voyants honnetes.** Un petit ordinateur par host indique si le
   bout distant est pret a ecouter ; un stream mort repasse son
   interrupteur a OFF en expliquant pourquoi.
+- **Votre telephone et votre navigateur aussi.** Une case `adb` laisse le
+  serveur piloter le telephone branche sur votre machine ; une case
+  `chrome` lui laisse piloter un Chrome ouvert sur votre ecran, par le
+  protocole DevTools. Chacun sur sa propre connexion SSH, relancee seule.
 - **Installe en deux minutes.** Paquets Debian pour les deux bouts, ou
   deux petits scripts. Cote serveur : un module noyau, purement additif.
 
@@ -286,6 +303,15 @@ connexion SSH a part, relancee seule, vert = le serveur voit le navigateur.
 Tant que la case est cochee, tout utilisateur du serveur peut piloter ce
 navigateur : ne la cocher que vers un serveur dont vous etes seul
 utilisateur.
+
+Comptes et mots de passe : le profil part vide. Cochez la case une fois,
+connectez-vous a la main dans cette fenetre aux comptes dont l'agent a
+besoin (pour Google, seulement le compte voulu : Google prend le premier
+connecte), et laissez Chrome enregistrer les mots de passe choisis. Tout
+reste dans `~/.config/voxtunnel/chrome` d'une coche a l'autre. N'activez
+pas la synchro des mots de passe de Chrome dans ce profil, et considerez
+que tout ce qu'il contient est lisible depuis le serveur. Pour repartir de
+zero : fermer cette fenetre et supprimer le dossier.
 
 ### Le moteur sans interface
 
