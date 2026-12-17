@@ -31,6 +31,19 @@ class Plugin(unittest.TestCase):
         self.assertIn("name: voxtunnel", head.group(1))
         self.assertIn("description:", head.group(1))
 
+    def test_description_names_every_lane(self):
+        # le skill doit se charger sur adb et Chrome, pas seulement sur la
+        # voix (vecu : agent parti a la main sur "pilote mon Chrome")
+        skill = read(plugin, "skills", "voxtunnel", "SKILL.md")
+        head = re.match(r"---\n(.*?)\n---\n", skill, re.S).group(1)
+        for word in ("microphone", "snd-aloop", "adb", "5037", "Android",
+                     "Chrome", "CDP", "9222", "chrome-devtools-mcp",
+                     "connect_over_cdp", "navigateur", "telephone"):
+            self.assertIn(word, head)
+        manifest = json.loads(read(plugin, ".claude-plugin", "plugin.json"))
+        for word in ("adb", "Chrome", "9222"):
+            self.assertIn(word, manifest["description"])
+
     def test_nothing_machine_specific(self):
         # ni chemin de compte, ni adresse IP : le depot est public
         for folder, _, files in os.walk(plugin):

@@ -1,14 +1,28 @@
 ---
 name: voxtunnel
 description: >
-  Install, verify, diagnose or roll back Voxtunnel: the microphone of a local machine streamed over
-  SSH to the ALSA loopback card (snd-aloop) of a server, where speech-to-text or Claude Code voice
-  input records it like a real microphone. Use when the user mentions voxtunnel, voice input on a
-  VPS or remote server, "no microphone on the server", snd-aloop, the Loopback card, or asks to
-  install, update or check either side.
+  Voxtunnel links a local machine to a server over SSH, three lanes: (1) voice, the local microphone
+  streamed to the ALSA loopback card (snd-aloop) of the server for speech-to-text or Claude Code voice
+  input; (2) adb, the Android phone plugged into the local machine driven from the server (port
+  5037); (3) Chrome, a browser opened on the local screen driven from the server over CDP on
+  localhost:9222 (chrome-devtools-mcp --browserUrl, Playwright connect_over_cdp, Puppeteer
+  browserURL). Use it to install, verify, diagnose or roll back either side, and BEFORE driving
+  that phone or that Chrome from the server. Triggers: voxtunnel, voice input or microphone on a
+  VPS, snd-aloop, Loopback card, chrome, navigateur, browser, "pilote mon Chrome", CDP, DevTools,
+  9222, chrome-devtools-mcp, Playwright on the server, adb, telephone, phone, Android, 5037.
 ---
 
 # Voxtunnel
+
+| The user wants | Lane | Go to |
+|---|---|---|
+| dictation, voice input, a microphone on the server | voice | sections 1 to 7 |
+| `adb devices`, `adb shell` on the server, the phone plugged into the local machine | adb | [adb tunnel](#adb-tunnel-optional) |
+| drive a browser from the server, CDP, port 9222, chrome-devtools-mcp, Playwright | Chrome | [Chrome tunnel](#chrome-tunnel-optional) |
+
+Each lane is an independent box of the tray on the local machine (voice switch, `adb` box,
+`chrome` box). On the server none of them needs a daemon: if the port does not answer, the box
+is not ticked, and only the person at the local machine can tick it.
 
 ```
 local machine (client)             server (VPS)
@@ -153,20 +167,32 @@ is a local adb server, stopped by the tray at the next connection. Without the G
 
 ## Chrome tunnel (optional)
 
-The `chrome` box of a host row starts a Chrome on the client with a dedicated profile
-(`~/.config/voxtunnel/chrome`; Chrome 136+ ignores the debugging port on the default profile) and
-puts its DevTools port on the server's `localhost:9222` (`ssh -R`, own connection, reopened by
-itself). On the server, drive it with `chrome-devtools-mcp --browserUrl http://localhost:9222`,
-Playwright `connect_over_cdp` or Puppeteer `browserURL`; `curl -s localhost:9222/json/version`
-checks it. The forward listens on IPv4 only: when a client resolves `localhost` to IPv6 first
-(Node 17+), give it the IPv4 loopback address instead. The server needs `curl` or `python3` for the heartbeat. Port 9222 held on the server by
-anything but a ghost Voxtunnel tunnel (a Chrome running on the server itself) is never killed: the
-tray reports it. Each tick opens a new window on the client. On the server, work in a page of your
-own: open one (`new_page` in chrome-devtools-mcp, `context.new_page()` in Playwright,
-`Target.createTarget` with `newWindow: true` in raw CDP) and never drive a tab you did not open,
-the person may be using it. Every local user of the server can drive that browser while the box is ticked;
-say so before ticking it toward a shared server. Without the GUI: `python3 vox_cdp.py <host>`.
-Log: `~/.cache/voxtunnel/<host>.cdp.log`.
+On the server, before driving the browser:
+
+1. `curl -s localhost:9222/json/version` answers: the box is ticked, go on. No answer: ask the
+   person to tick the `chrome` box of this server in the tray of their machine. Do not start a
+   Chrome on the server, do not probe ports with `ss`, do not build a tunnel by hand.
+2. Connect with `chrome-devtools-mcp --browserUrl http://localhost:9222`, Playwright
+   `chromium.connect_over_cdp("http://localhost:9222")` or Puppeteer `browserURL`. The forward
+   listens on IPv4 only: when a client resolves `localhost` to IPv6 first (Node 17+), give it the
+   IPv4 loopback address instead.
+3. Work in a page of your own: open one (`new_page` in chrome-devtools-mcp, `context.new_page()`
+   in Playwright, `Target.createTarget` with `newWindow: true` in raw CDP). Never drive a tab you
+   did not open: the person may be using it, and sees everything on their screen.
+4. The browser runs a dedicated profile (`~/.config/voxtunnel/chrome` on the local machine),
+   apart from the person's everyday Chrome. The accounts it holds are the ones the person signed
+   in by hand there; if a login is missing, ask them to sign in in that window, never type a
+   password you were not given for that purpose.
+
+How it works, for install and diagnosis: the `chrome` box starts that Chrome on the client
+(Chrome 136+ ignores the debugging port on the default profile) and puts its DevTools port on the
+server's `localhost:9222` (`ssh -R`, own connection, reopened by itself). Each tick opens a new
+window; reconnects after an outage open nothing; a Chrome started outside Voxtunnel holding port
+9222 on the client is refused. The server needs `curl` or `python3` for the heartbeat. Port 9222
+held on the server by anything but a ghost Voxtunnel tunnel (a Chrome running on the server
+itself) is never killed: the tray reports it. Every local user of the server can drive that
+browser while the box is ticked; say so before ticking it toward a shared server. Without the
+GUI: `python3 vox_cdp.py <host>` on the client. Log: `~/.cache/voxtunnel/<host>.cdp.log`.
 
 ## 6. Updates
 

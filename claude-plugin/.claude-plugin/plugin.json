@@ -1,9 +1,24 @@
 {
   "name": "voxtunnel",
-  "version": "1.5.4",
-  "description": "Voxtunnel for Claude Code: a skill to install, verify, diagnose and roll back either side (server loopback card, client tray app) without breaking the machine's audio.",
-  "author": { "name": "remmmi" },
+  "version": "1.5.5",
+  "description": "Voxtunnel for Claude Code: install, verify, diagnose and roll back the three SSH lanes between a local machine and a server: the microphone (snd-aloop loopback), the Android phone over adb (port 5037), and a local Chrome driven over CDP (localhost:9222, chrome-devtools-mcp, Playwright).",
+  "author": {
+    "name": "remmmi"
+  },
   "homepage": "https://github.com/remmmi/voxtunnel",
   "repository": "https://github.com/remmmi/voxtunnel",
-  "keywords": ["voice", "microphone", "ssh", "alsa", "snd-aloop"]
+  "keywords": [
+    "voice",
+    "microphone",
+    "ssh",
+    "alsa",
+    "snd-aloop",
+    "adb",
+    "android",
+    "chrome",
+    "cdp",
+    "devtools",
+    "playwright",
+    "chrome-devtools-mcp"
+  ]
 }
