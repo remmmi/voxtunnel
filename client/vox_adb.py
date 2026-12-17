@@ -148,9 +148,10 @@ def install_hint():
     return "sudo apt-get install -y adb"
 
 
-def preflight(host, run=subprocess.run):
+def preflight(host, run=subprocess.run, fresh=False):
     """Verifie les deux bouts et libere le port du serveur. Bloquant
-    (quelques secondes) : a lancer hors du fil de l'interface."""
+    (quelques secondes) : a lancer hors du fil de l'interface. fresh
+    (premier essai apres la coche) ne change rien pour adb."""
     if not have_local():
         return FATAL, "adb absent de cette machine (paquet adb)"
     kw = dict(capture_output=True, text=True, stdin=subprocess.DEVNULL,

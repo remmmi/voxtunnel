@@ -86,14 +86,20 @@ repository README for the full picture.
   inside, covered by `tests/test_cdp.py`), built on the same pattern as
   `vox_adb.py` and run by the same `TunnelManager` of the tray. The
   `chrome` box makes sure a browser answers CDP on `127.0.0.1:9222` here
-  (reuses one, or starts Chrome detached with `--remote-debugging-port`
-  and the dedicated profile `~/.config/voxtunnel/chrome`: Chrome 136+
-  ignores the port on the default profile), then opens
+  (starts Chrome detached with `--remote-debugging-port` and the
+  dedicated profile `~/.config/voxtunnel/chrome`: Chrome 136+ ignores the
+  port on the default profile), then opens
   `ssh -R 127.0.0.1:9222`. Same port on both ends, so the `ws://` URLs of
   `/json/version` stay valid on the server. The server preflight wants
   `curl` or `python3` and frees port 9222 only from a ghost Voxtunnel
   tunnel (an `sshd` of the same user, found through the `: vox_cdp;`
   marker of its heartbeat loop); anything else holding it is reported.
+  Each tick opens a new window: when that Chrome already runs (known by
+  the lock of its profile, `SingletonLock` or `lockfile`; Chrome no longer
+  writes `DevToolsActivePort` for a fixed port) it gets `--new-window`.
+  Only the first attempt after a tick asks for one (`fresh=True` from
+  `TunnelManager`); reconnects after an outage open nothing. A Chrome of
+  another profile holding port 9222 here is refused, never reused.
   Every 5 s the server counts the tabs through the tunnel. Unticking stops
   the tunnel, not the browser. Log in `~/.cache/voxtunnel/<host>.cdp.log`.
   `python3 vox_cdp.py <host>` runs preflight and tunnel in the foreground.

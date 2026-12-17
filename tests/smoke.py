@@ -62,7 +62,7 @@ from PyQt5.QtWidgets import QApplication   # noqa: E402
 # tunnel adb factice : preflight toujours bon, un process qui annonce un
 # telephone puis dort (aucun ssh, aucun adb reel)
 vt.vox_adb.have_local = lambda: True
-vt.vox_adb.preflight = lambda host: (vt.vox_adb.OK, "")
+vt.vox_adb.preflight = lambda host, fresh=False: (vt.vox_adb.OK, "")
 vt.vox_adb.tunnel_cmd = lambda host: [
     sys.executable, "-c",
     "import sys, time; sys.stdout.write('UP\\nD 1 0\\n'); "
@@ -70,7 +70,10 @@ vt.vox_adb.tunnel_cmd = lambda host: [
 
 # tunnel Chrome factice : meme principe, un process qui annonce deux onglets
 vt.vox_cdp.have_local = lambda: True
-vt.vox_cdp.preflight = lambda host: (vt.vox_cdp.OK, "")
+# note les demandes de fenetre neuve : une a la coche, aucune a la relance
+cdp_fresh = []
+vt.vox_cdp.preflight = lambda host, fresh=False: (
+    cdp_fresh.append((host, fresh)) or (vt.vox_cdp.OK, ""))
 vt.vox_cdp.tunnel_cmd = lambda host: [
     sys.executable, "-c",
     "import sys, time; sys.stdout.write('UP\\nP 2\\n'); "
@@ -119,6 +122,12 @@ QTimer.singleShot(3600, lambda: check(
     "alpha" in ui.chrome.procs and "beta" not in ui.chrome.procs
     and "2 onglets" in ui.window.rows["alpha"].chrome.toolTip()
     and os.path.basename(ui.chrome.log_path("alpha")) == "alpha.cdp.log"))
+QTimer.singleShot(3700, lambda: ui.chrome.procs["alpha"].kill()
+                  if "alpha" in ui.chrome.procs else None)
+QTimer.singleShot(9100, lambda: check(
+    "chrome: fenetre neuve a la coche seulement",
+    [f for h, f in cdp_fresh if h == "alpha"] == [True, False]
+    and "alpha" in ui.chrome.procs))
 QTimer.singleShot(10300, lambda: check(
     "coupure: tunnel chrome intact", "alpha" in ui.chrome.procs))
 QTimer.singleShot(13000, ui.chrome.stop_all)
@@ -203,7 +212,7 @@ app.exec_()
 for name, ok in results:
     print("%-30s %s" % (name, "ok" if ok else "ECHEC"))
 failed = [n for n, ok in results if not ok]
-if failed or len(results) != 18:
+if failed or len(results) != 19:
     print("SMOKE FAILED:", failed or "resultats incomplets")
     sys.exit(1)
 print("SMOKE OK (%s)" % sys.platform)

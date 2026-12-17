@@ -103,12 +103,65 @@ class Lecture(unittest.TestCase):
 
 
 class Local(unittest.TestCase):
-    def test_chrome_deja_ouvert(self):
+    def launcher(self):
         launched = []
-        status, message = vc.ensure_local(
-            probe=lambda: "Chrome/131", launch=launched.append)
+        return launched, lambda binary, new_window=False: launched.append(
+            (binary, new_window))
+
+    def with_chrome(self, fn):
+        real = vc.find_chrome
+        vc.find_chrome = lambda: "/usr/bin/chromium"
+        try:
+            return fn()
+        finally:
+            vc.find_chrome = real
+
+    def test_coche_ouvre_une_fenetre_neuve(self):
+        # le Chrome Voxtunnel tourne deja : la coche ouvre une autre fenetre
+        launched, launch = self.launcher()
+        status, message = self.with_chrome(lambda: vc.ensure_local(
+            probe=lambda: "Chrome/131", launch=launch, ours=lambda: True,
+            fresh=True))
         self.assertEqual((status, message), (vc.OK, "Chrome/131"))
+        self.assertEqual(launched, [("/usr/bin/chromium", True)])
+
+    def test_relance_garde_la_fenetre(self):
+        # relance apres coupure : rien de lance, la fenetre d'avant sert
+        launched, launch = self.launcher()
+        status, _ = self.with_chrome(lambda: vc.ensure_local(
+            probe=lambda: "Chrome/131", launch=launch, ours=lambda: True))
+        self.assertEqual(status, vc.OK)
         self.assertEqual(launched, [])
+
+    def test_chrome_etranger_refuse(self):
+        # un Chrome lance hors de Voxtunnel n'est jamais repris
+        launched, launch = self.launcher()
+        status, message = self.with_chrome(lambda: vc.ensure_local(
+            probe=lambda: "Chrome/131", launch=launch, ours=lambda: False,
+            fresh=True))
+        self.assertEqual(status, vc.FATAL)
+        self.assertIn("hors de Voxtunnel", message)
+        self.assertEqual(launched, [])
+
+    @unittest.skipIf(os.name == "nt", "verrou en lien symbolique")
+    def test_profil_reconnu(self):
+        tmp = tempfile.mkdtemp()
+        lock = os.path.join(tmp, "SingletonLock")
+        self.assertFalse(vc.is_ours(tmp))
+        os.symlink("machine-%d" % os.getpid(), lock)
+        self.assertTrue(vc.is_ours(tmp))
+        # verrou laisse par un Chrome mort
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        os.remove(lock)
+        os.symlink("machine-%d" % dead.pid, lock)
+        self.assertFalse(vc.is_ours(tmp))
+
+    def test_nouvelle_fenetre_dans_la_commande(self):
+        self.assertIn("--new-window",
+                      vc.chrome_cmd("/usr/bin/chromium", "/tmp/p", True))
+        self.assertNotIn("--new-window",
+                         vc.chrome_cmd("/usr/bin/chromium", "/tmp/p"))
 
     def test_port_local_etranger(self):
         self.assertEqual(vc.ensure_local(probe=lambda: None)[0], vc.FATAL)

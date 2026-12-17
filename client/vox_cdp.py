@@ -20,8 +20,12 @@
 # dehors du tunnel (groupe a part) : une coupure du lien ne ferme pas les
 # onglets, et decocher la case ne ferme pas le navigateur.
 #
-# Si un Chrome repond deja sur 127.0.0.1:9222 ici (lance a la main avec le
-# port de debogage), il est repris tel quel.
+# Chaque coche de la case ouvre une fenetre neuve : jamais d'onglet deja
+# ouvert pris d'office. Le Chrome Voxtunnel deja lance (reconnu au verrou
+# de son profil dedie) recoit --new-window ;
+# un autre Chrome qui tiendrait le port 9222 ici (lance a la main, autre
+# profil) est refuse plutot que repris. Les relances automatiques apres une
+# coupure, elles, n'ouvrent rien : elles retrouvent la fenetre d'avant.
 #
 # Fiabilite, sur le modele de vox_adb.py :
 #   - preflight : un navigateur CDP qui repond ici (lance si besoin), un
@@ -144,8 +148,8 @@ def have_local():
     return bool(find_chrome())
 
 
-def chrome_cmd(binary, profile=None):
-    return [binary,
+def chrome_cmd(binary, profile=None, new_window=False):
+    return [binary] + (["--new-window"] if new_window else []) + [
             "--remote-debugging-port=%d" % PORT,
             "--remote-debugging-address=127.0.0.1",
             "--user-data-dir=" + (profile or profile_dir()),
@@ -167,6 +171,39 @@ def local_version(timeout=2):
     return str(data.get("Browser") or "navigateur CDP")
 
 
+def is_ours(profile=None):
+    """Le Chrome du profil Voxtunnel tourne-t-il ? Son verrou de profil le
+    dit : SingletonLock (Linux, macOS), lien vers '<machine>-<pid>' ;
+    lockfile (Windows), tenu ouvert tant que Chrome vit. (DevToolsActivePort
+    n'est plus ecrit quand le port est fixe.)"""
+    profile = profile or profile_dir()
+    if IS_WIN:
+        path = os.path.join(profile, "lockfile")
+        if not os.path.exists(path):
+            return False
+        try:
+            with open(path, "a"):
+                return False      # libre : reste d'un Chrome mort
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+    try:
+        target = os.readlink(os.path.join(profile, "SingletonLock"))
+    except OSError:
+        return False
+    pid = target.rsplit("-", 1)[-1]
+    if not pid.isdigit():
+        return False
+    try:
+        os.kill(int(pid), 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def _port_open():
     import socket
     s = socket.socket()
@@ -177,30 +214,46 @@ def _port_open():
         s.close()
 
 
-def launch_chrome(binary, popen=subprocess.Popen):
-    """Lance le Chrome dedie, detache : il survit au tunnel et au tray."""
+def launch_chrome(binary, popen=subprocess.Popen, new_window=False):
+    """Lance le Chrome dedie, detache : il survit au tunnel et au tray. Si
+    ce Chrome tourne deja, le process lance lui passe la demande (nouvelle
+    fenetre) et s'arrete."""
     os.makedirs(profile_dir(), exist_ok=True)
     flags = ({"creationflags": NO_WINDOW | getattr(
         subprocess, "DETACHED_PROCESS", 0)} if IS_WIN
         else {"start_new_session": True})
-    return popen(chrome_cmd(binary), stdin=subprocess.DEVNULL,
+    return popen(chrome_cmd(binary, new_window=new_window), stdin=subprocess.DEVNULL,
                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **flags)
 
 
-def ensure_local(wait_s=15, probe=None, launch=None, sleep=time.sleep):
-    """Un navigateur CDP repond ici, lance au besoin -> (statut, message)."""
+def ensure_local(wait_s=15, probe=None, launch=None, sleep=time.sleep,
+                 fresh=False, ours=None):
+    """Le Chrome Voxtunnel repond ici, lance au besoin -> (statut, message).
+    fresh : la case vient d'etre cochee, il faut une fenetre neuve meme si
+    ce Chrome tourne deja."""
     probe = probe or local_version
+    ours = ours or is_ours
+    launch = launch or launch_chrome
     found = probe()
     if found is None:
         return FATAL, ("port %d d'ici tenu par autre chose qu'un navigateur "
                        "CDP" % PORT)
-    if found:
-        return OK, found
+    if found and not ours():
+        return FATAL, ("port %d d'ici tenu par un Chrome lancé hors de "
+                       "Voxtunnel : le fermer, la case en ouvrira un à part"
+                       % PORT)
     binary = find_chrome()
+    if found:
+        if fresh and binary:
+            try:
+                launch(binary, new_window=True)
+            except OSError as e:
+                return FATAL, "nouvelle fenêtre Chrome : %s" % e
+        return OK, found
     if not binary:
         return FATAL, "Chrome ou Chromium absent de cette machine"
     try:
-        (launch or launch_chrome)(binary)
+        launch(binary)
     except OSError as e:
         return FATAL, "lancement de Chrome : %s" % e
     deadline = wait_s * 4
@@ -254,10 +307,11 @@ def parse_preflight(out):
     return RETRY, "réponse du serveur illisible"
 
 
-def preflight(host, run=subprocess.run):
-    """Navigateur ici (lance si besoin), puis cote serveur. Bloquant
-    (quelques secondes) : a lancer hors du fil de l'interface."""
-    status, message = ensure_local()
+def preflight(host, run=subprocess.run, fresh=False):
+    """Navigateur ici (lance si besoin, fenetre neuve si fresh), puis cote
+    serveur. Bloquant (quelques secondes) : a lancer hors du fil de
+    l'interface."""
+    status, message = ensure_local(fresh=fresh)
     if status != OK:
         return status, message
     kw = dict(capture_output=True, text=True, stdin=subprocess.DEVNULL,
@@ -310,7 +364,7 @@ def main():
         print("usage: vox_cdp.py <host>", file=sys.stderr)
         return 2
     host = sys.argv[1]
-    status, message = preflight(host)
+    status, message = preflight(host, fresh=True)
     if status != OK:
         print("vox_cdp: " + message, file=sys.stderr)
         return 1

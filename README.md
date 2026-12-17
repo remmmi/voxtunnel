@@ -133,8 +133,10 @@ everyday Chrome), and puts its DevTools port on that server's
 `127.0.0.1:9222`. There, Playwright
 (`chromium.connect_over_cdp("http://127.0.0.1:9222")`), Puppeteer
 (`browserURL`) or `chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`
-drive it as a local browser, while you watch it on your screen. A Chrome
-already listening on `127.0.0.1:9222` here is reused. The server only needs
+drive it as a local browser, while you watch it on your screen. Every tick
+opens a new window, so the server never lands in a tab you were using; a
+reconnect after an outage opens nothing. A Chrome started outside Voxtunnel
+that holds port 9222 here is refused, not reused. The server only needs
 `curl` or `python3`. Same rules as adb: own SSH connection, reopened by
 itself, green = the server sees the browser. While the box is ticked, any
 user of that server can drive this browser: tick it only toward servers
@@ -276,8 +278,10 @@ de votre Chrome de tous les jours), et pose son port DevTools sur le
 (`chromium.connect_over_cdp("http://127.0.0.1:9222")`), Puppeteer
 (`browserURL`) ou `chrome-devtools-mcp --browserUrl http://127.0.0.1:9222`
 le pilotent comme un navigateur local, pendant que vous le regardez a
-l'ecran. Un Chrome qui ecoute deja sur `127.0.0.1:9222` ici est repris. Le
-serveur n'a besoin que de `curl` ou `python3`. Memes regles qu'adb :
+l'ecran. Chaque coche ouvre une fenetre neuve : le serveur ne tombe
+jamais dans un onglet que vous utilisiez ; une reconnexion apres coupure
+n'ouvre rien. Un Chrome lance hors de Voxtunnel qui tiendrait le port 9222
+ici est refuse, pas repris. Le serveur n'a besoin que de `curl` ou `python3`. Memes regles qu'adb :
 connexion SSH a part, relancee seule, vert = le serveur voit le navigateur.
 Tant que la case est cochee, tout utilisateur du serveur peut piloter ce
 navigateur : ne la cocher que vers un serveur dont vous etes seul

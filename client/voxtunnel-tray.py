@@ -423,6 +423,7 @@ class TunnelManager(QObject):
         self.checking = set()   # hosts dont le preflight est en vol
         self.attempts = {}      # host -> relances depuis le dernier succes
         self.retry_at = {}      # host -> instant de la prochaine relance
+        self.opened = set()     # hosts dont le premier essai est parti
         self.results = queue.Queue()   # (host, statut, message) du preflight
         os.makedirs(LOG_DIR, exist_ok=True)
         self.timer = QTimer(self)
@@ -435,6 +436,7 @@ class TunnelManager(QObject):
     def start(self, host):
         self.wanted.add(host)
         self.attempts[host] = 0
+        self.opened.discard(host)
         self._connect(host)
 
     def stop(self, host):
@@ -462,8 +464,13 @@ class TunnelManager(QObject):
             return
         self.checking.add(host)
         self.state_changed.emit(host, STARTING, "vérification...", False)
+        # premier essai apres la coche : vox_cdp ouvre une fenetre neuve ;
+        # une relance apres coupure retrouve celle d'avant
+        fresh = self.attempts.get(host, 0) == 0 and host not in self.opened
+        self.opened.add(host)
         threading.Thread(
-            target=lambda: self.results.put((host,) + self.mod.preflight(host)),
+            target=lambda: self.results.put(
+                (host,) + self.mod.preflight(host, fresh=fresh)),
             daemon=True).start()
 
     def _open(self, host):

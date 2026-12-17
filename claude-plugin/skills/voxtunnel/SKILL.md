@@ -161,7 +161,10 @@ Playwright `connect_over_cdp` or Puppeteer `browserURL`; `curl -s localhost:9222
 checks it. The forward listens on IPv4 only: when a client resolves `localhost` to IPv6 first
 (Node 17+), give it the IPv4 loopback address instead. The server needs `curl` or `python3` for the heartbeat. Port 9222 held on the server by
 anything but a ghost Voxtunnel tunnel (a Chrome running on the server itself) is never killed: the
-tray reports it. Every local user of the server can drive that browser while the box is ticked;
+tray reports it. Each tick opens a new window on the client. On the server, work in a page of your
+own: open one (`new_page` in chrome-devtools-mcp, `context.new_page()` in Playwright,
+`Target.createTarget` with `newWindow: true` in raw CDP) and never drive a tab you did not open,
+the person may be using it. Every local user of the server can drive that browser while the box is ticked;
 say so before ticking it toward a shared server. Without the GUI: `python3 vox_cdp.py <host>`.
 Log: `~/.cache/voxtunnel/<host>.cdp.log`.
 
