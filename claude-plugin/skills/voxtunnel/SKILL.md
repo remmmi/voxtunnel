@@ -158,7 +158,8 @@ The `chrome` box of a host row starts a Chrome on the client with a dedicated pr
 puts its DevTools port on the server's `localhost:9222` (`ssh -R`, own connection, reopened by
 itself). On the server, drive it with `chrome-devtools-mcp --browserUrl http://localhost:9222`,
 Playwright `connect_over_cdp` or Puppeteer `browserURL`; `curl -s localhost:9222/json/version`
-checks it. The server needs `curl` or `python3` for the heartbeat. Port 9222 held on the server by
+checks it. The forward listens on IPv4 only: when a client resolves `localhost` to IPv6 first
+(Node 17+), give it the IPv4 loopback address instead. The server needs `curl` or `python3` for the heartbeat. Port 9222 held on the server by
 anything but a ghost Voxtunnel tunnel (a Chrome running on the server itself) is never killed: the
 tray reports it. Every local user of the server can drive that browser while the box is ticked;
 say so before ticking it toward a shared server. Without the GUI: `python3 vox_cdp.py <host>`.
