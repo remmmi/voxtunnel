@@ -205,6 +205,21 @@ header { padding: 84px 0 40px; text-align: center; }
   color: var(--text);
 }
 .tunnel-caption em { color: var(--yellow); font-style: normal; }
+/* trois voies dans le meme tunnel : colonnes fixes, les murs s'alignent */
+.lanes-body { padding: 22px 18px; display: grid; justify-content: center; row-gap: 10px;
+  font-size: clamp(.68rem, 2.2vw, 1rem); white-space: nowrap; color: var(--text); }
+.lane { display: grid; align-items: center;
+  grid-template-columns: 7ch 11ch 2ch 3ch 2ch 11ch 12ch; }
+.lane b { color: var(--cream); font-weight: 600; }
+.lane .gate { color: var(--cream); }
+.lane .mid { text-align: center; color: var(--cream); }
+.lane .dest { padding-left: 1.5ch; font-size: .82em; color: var(--cream); opacity: .8; }
+.lane .wavebox { width: auto; }
+.lane-adb .wave { color: var(--yellow); text-shadow: 0 0 10px rgba(234,255,0,.6); animation-direction: reverse; }
+.lane-chrome .wave { color: var(--blue); text-shadow: 0 0 10px rgba(51,181,255,.7); animation-direction: reverse; }
+@media (max-width: 560px) {
+  .lane { grid-template-columns: 7.5ch 5.5ch 2ch 3ch 2ch 5.5ch 10ch; }
+}
 .wanted {
   margin-top: 18px;
   padding: 12px 16px;
@@ -262,7 +277,7 @@ h2 {
 
 /* capture de la fenetre */
 .appshot {
-  max-width: 347px;
+  max-width: 640px;
   margin: 0 auto;
   border: 1px solid var(--frame);
   background: var(--bg-raised);
@@ -373,20 +388,24 @@ a { color: var(--blue); }
 
 <header>
   <h1 class="blackletter">Voxtunnel</h1>
-  <p class="tagline">La voix locale, en tunnel direct vers les serveurs.</p>
+  <p class="tagline">Votre micro, votre téléphone et votre Chrome, en tunnel direct vers vos serveurs.</p>
   <div class="cta">
     <a class="btn alt" href="https://github.com/remmmi/voxtunnel/releases/latest">Télécharger le .deb</a>
     <a class="btn cream" href="#win-mac">Windows / macOS</a>
     <a class="btn" href="https://github.com/remmmi/voxtunnel">Source sur GitHub</a>
   </div>
 
-  <div class="tunnel" aria-label="Schéma : l'audio du micro traverse un tunnel SSH vers un serveur">
+  <div class="tunnel" role="img" aria-label="Schéma : un tunnel SSH par serveur, trois voies. Votre micro monte vers le micro par défaut du serveur ; le serveur pilote le téléphone branché sur votre machine par adb sur le port 5037, et votre Chrome par DevTools sur le port 9222.">
     <div class="tunnel-bar">
-      <span class="dot live"></span><span class="dot"></span><span class="dot"></span>
-      <span style="margin-left:8px">transmission — en direct</span>
+      <span class="dot live"></span><span class="dot live"></span><span class="dot live"></span>
+      <span style="margin-left:8px">un tunnel SSH par serveur, trois voies</span>
     </div>
-    <div class="tunnel-body"><b>MIC</b>&nbsp;<span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><span class="gate">═╣</span><b>ssh</b><span class="gate">╠═</span><span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><b>SRV</b></div>
-    <div class="tunnel-caption">PCM brut &middot; <em>~150 ms</em> de bout en bout &middot; les clés, les machines, rien entre les deux</div>
+    <div class="lanes-body">
+      <div class="lane lane-voice"><b>MIC</b><span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><span class="gate">═╣</span><span class="mid">&nbsp;</span><span class="gate">╠═</span><span class="wavebox"><span class="wave">)&nbsp;))&nbsp;)))&nbsp;)&nbsp;))&nbsp;)))&nbsp;)</span></span><span class="dest">micro défaut</span></div>
+      <div class="lane lane-adb"><b>ADB</b><span class="wavebox"><span class="wave">&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;</span></span><span class="gate">═╣</span><span class="mid">ssh</span><span class="gate">╠═</span><span class="wavebox"><span class="wave">&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;</span></span><span class="dest">adb :5037</span></div>
+      <div class="lane lane-chrome"><b>CHROME</b><span class="wavebox"><span class="wave">&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;</span></span><span class="gate">═╣</span><span class="mid">&nbsp;</span><span class="gate">╠═</span><span class="wavebox"><span class="wave">&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;&nbsp;&lt;&lt;&nbsp;&lt;&lt;&lt;&nbsp;&lt;</span></span><span class="dest">CDP :9222</span></div>
+    </div>
+    <div class="tunnel-caption">Votre voix monte vers le serveur ; adb et Chrome sont pilotés depuis lui. <em>~150 ms</em> pour la voix, les clés, les machines, rien entre les deux.</div>
   </div>
 </header>
 
@@ -397,9 +416,9 @@ a { color: var(--blue); }
       <span class="dot live"></span><span class="dot"></span><span class="dot"></span>
       <span style="margin-left:8px">Voxtunnel</span>
     </div>
-    <img src="../voxtunnel-window.png" width="560" height="560" id="shot"
+    <img src="../voxtunnel-window.png" width="753" height="565" id="shot"
          tabindex="0" role="button" aria-label="Agrandir la capture"
-         alt="Fenêtre Voxtunnel : un interrupteur maître Transmission vert, une ligne par serveur avec un petit écran vert ou rouge, un interrupteur et son statut, et un slider de buffer à 80 ms">
+         alt="Fenêtre Voxtunnel : un interrupteur maître Transmission vert, puis une ligne par serveur avec un petit écran vert ou rouge, un interrupteur de voix, une case adb, une case chrome et son statut ; deux serveurs reçoivent la voix, l'un a aussi adb et Chrome cochés ; un slider de buffer automatique en bas">
   </div>
 </section>
 

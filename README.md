@@ -1,22 +1,31 @@
 # Voxtunnel
 
-**Your voice, tunneled straight to your servers.**
+**Your mic, your phone and your Chrome, tunneled straight to your servers.**
+
+**Votre micro, votre telephone et votre Chrome, en tunnel direct vers vos serveurs.**
 
 ![CI](https://github.com/remmmi/voxtunnel/actions/workflows/smoke.yml/badge.svg)
 
 [English](#english) | [Francais](#francais) | [Website](https://remmmi.github.io/voxtunnel/) | [Latest release](https://github.com/remmmi/voxtunnel/releases/latest)
 
-<p align="center"><img src="docs/voxtunnel-window.png" width="420" alt="Voxtunnel window: master Transmission toggle, one switch per server, buffer slider"></p>
+<p align="center"><img src="docs/voxtunnel-window.png" width="600" alt="Voxtunnel window: master Transmission toggle, then one row per server with a voice switch, an adb box and a chrome box, and the buffer slider"></p>
 
 ---
 
 ## English
 
-You talk here. Your server hears it there. Voxtunnel streams your local
-microphone over plain SSH to the virtual sound card of any of your
-servers, where speech-to-text, voice assistants or Claude Code voice
-input record it like a real microphone. No cloud relay, no account, no
-audio codec voodoo — just your SSH keys and ALSA.
+One SSH tunnel per server, three lanes:
+
+- **Your mic goes up.** Voxtunnel streams your local microphone to the
+  virtual sound card of the server, where speech-to-text, voice
+  assistants or Claude Code voice input record it like a real microphone.
+- **Your phone is driven from there.** Tick `adb` and the phone plugged
+  into your machine answers `adb shell`, `adb install` on the server.
+- **Your Chrome too.** Tick `chrome` and a Chrome opens on your screen,
+  on a profile of its own; the server drives it over the DevTools
+  protocol (chrome-devtools-mcp, Playwright, Puppeteer) while you watch.
+
+No cloud relay, no account: just your SSH keys.
 
 - **One switch per server.** The tray app reads `~/.ssh/config` and
   builds a switchboard out of your existing hosts and keys. Nothing to
@@ -29,20 +38,19 @@ audio codec voodoo — just your SSH keys and ALSA.
 - **Honest indicators.** A monitor glyph per host shows whether the
   remote end is ready to listen; a dead stream flips its switch off and
   tells you why.
-- **Your phone and your browser too.** An `adb` box lets the server
-  drive the phone plugged into your machine; a `chrome` box lets it drive
-  a Chrome opened on your screen, over the DevTools protocol. Each on its
-  own SSH connection, reopened by itself.
 - **Two-minute install.** Debian packages for both ends, or two small
   scripts. The server side is one kernel module, purely additive.
 
 ```
 local machine                      server (VPS)
 -----------------                  -------------------------------
-mic -> arecord ---- ssh (raw PCM) ---> aplay -> snd-aloop loopback
+mic -> arecord ---- ssh (PCM/Opus) --> aplay -> snd-aloop loopback
                                                   ^
                                        any recorder reads it as a mic
                                        (default, or plughw:Loopback,0,0)
+
+phone (USB) <- adb server <-- ssh -R --- adb        127.0.0.1:5037
+Chrome      <- DevTools   <-- ssh -R --- MCP, Playwright  127.0.0.1:9222
 ```
 
 ### Platforms
@@ -192,12 +200,20 @@ Debian VPS (server).
 
 ## Francais
 
-Vous parlez ici. Votre serveur entend la-bas. Voxtunnel streame votre
-micro local, via SSH uniquement, vers la carte son virtuelle de
-n'importe lequel de vos serveurs : la transcription vocale, un
-assistant ou la saisie vocale de Claude Code l'enregistrent comme un
-vrai micro. Pas de relais cloud, pas de compte, pas de codec exotique —
-juste vos cles SSH et ALSA.
+Un tunnel SSH par serveur, trois voies :
+
+- **Votre micro monte.** Voxtunnel streame votre micro local vers la
+  carte son virtuelle du serveur : la transcription vocale, un assistant
+  ou la saisie vocale de Claude Code l'enregistrent comme un vrai micro.
+- **Votre telephone est pilote depuis la-bas.** Cochez `adb` et le
+  telephone branche sur votre machine repond a `adb shell`,
+  `adb install` sur le serveur.
+- **Votre Chrome aussi.** Cochez `chrome` et un Chrome s'ouvre sur votre
+  ecran, avec son propre profil ; le serveur le pilote par le protocole
+  DevTools (chrome-devtools-mcp, Playwright, Puppeteer) pendant que vous
+  regardez.
+
+Pas de relais cloud, pas de compte : juste vos cles SSH.
 
 - **Un interrupteur par serveur.** L'app tray lit `~/.ssh/config` et
   construit un tableau de bord avec vos hosts et cles existants. Rien a
@@ -210,12 +226,21 @@ juste vos cles SSH et ALSA.
 - **Des voyants honnetes.** Un petit ordinateur par host indique si le
   bout distant est pret a ecouter ; un stream mort repasse son
   interrupteur a OFF en expliquant pourquoi.
-- **Votre telephone et votre navigateur aussi.** Une case `adb` laisse le
-  serveur piloter le telephone branche sur votre machine ; une case
-  `chrome` lui laisse piloter un Chrome ouvert sur votre ecran, par le
-  protocole DevTools. Chacun sur sa propre connexion SSH, relancee seule.
 - **Installe en deux minutes.** Paquets Debian pour les deux bouts, ou
   deux petits scripts. Cote serveur : un module noyau, purement additif.
+
+```
+machine locale                     serveur (VPS)
+-----------------                  -------------------------------
+micro -> arecord -- ssh (PCM/Opus) --> aplay -> loopback snd-aloop
+                                                  ^
+                                       tout enregistreur le lit comme
+                                       un micro (default, ou
+                                       plughw:Loopback,0,0)
+
+telephone (USB) <- serveur adb <-- ssh -R --- adb       127.0.0.1:5037
+Chrome          <- DevTools    <-- ssh -R --- MCP, Playwright  127.0.0.1:9222
+```
 
 ### Plateformes
 
